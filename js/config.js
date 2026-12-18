@@ -10,6 +10,9 @@ window.AQSA = {
     apiKey: "AIzaSyCg0xLL_FwK3WXay4LqrTaklsRdprt5qFI",
     authDomain: "alaqsa-store-1.firebaseapp.com",
     projectId: "alaqsa-store-1",
+    // اسم قاعدة البيانات في Firestore. الافتراضي في المشاريع الجديدة "default".
+    // لو عندك قاعدة باسم تاني، غيّرها هنا.
+    databaseId: "default",
     storageBucket: "alaqsa-store-1.firebasestorage.app",
     messagingSenderId: "624327229410",
     appId: "1:624327229410:web:43660178ff3517647443bb",

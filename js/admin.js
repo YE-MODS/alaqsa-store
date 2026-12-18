@@ -45,6 +45,33 @@
     app.querySelectorAll("input").forEach(i => i.addEventListener("keydown", e => { if (e.key === "Enter") go(); }));
   }
 
+  /* ---------------- شاشة مشكلة الوصول ---------------- */
+  function block(me) {
+    const uid = me.uid || "";
+    let title = "مش قادرين نفتح اللوحة";
+    let body = "";
+    if (me.reason === "missing") {
+      title = "الحساب ده مش أدمن";
+      body = '<p class="hint">سجّلت دخول تمام، بس مفيش مستند ليك في مجموعة <b dir="ltr">admins</b> في فايربيز.</p>' +
+        '<p class="hint">افتح Firestore ← Data ← Start collection ← اسمها <b dir="ltr">admins</b> ← ' +
+        'Document ID = <b dir="ltr">' + esc(uid) + '</b> ← ضيف حقل <b dir="ltr">role</b> = <b dir="ltr">admin</b> ← Save.</p>' +
+        '<p class="hint">(ينفع كمان تحط الإيميل بدل الـ UID كـ Document ID، والاتنين شغالين.)</p>';
+    } else if (me.reason === "rules") {
+      title = "القواعد في فايربيز لسه محتاجة Publish";
+      body = '<p class="hint">فايربيز رفضت القراءة. غالبًا القواعد اللي في ملف <b dir="ltr">firestore.rules</b> لسه مااتلصقتش أو مااتعملها Publish.</p>' +
+        '<p class="hint">Firestore ← تبويب Rules ← الصق محتوى firestore.rules ← Publish، وبعدها اعمل تحديث للصفحة دي.</p>' +
+        '<p class="hint">اتأكد كمان إن اسم القاعدة في <b dir="ltr">js/config.js</b> مطابق: <b dir="ltr">' + esc((window.AQSA.firebase.databaseId || "default")) + '</b>.</p>';
+    } else {
+      body = '<p class="hint">' + esc(me.message || "خطأ غير متوقع") + '</p>';
+    }
+    app.innerHTML = '<div class="login"><h1>' + esc(title) + '</h1>' + body +
+      '<div class="field"><label>UID حسابك</label><input dir="ltr" value="' + esc(uid) + '" readonly></div>' +
+      '<button class="btn block" id="reload" style="margin-top:8px">جرّب تاني</button>' +
+      '<button class="btn block" id="out2" style="margin-top:8px;background:#EDEAE3;color:#14171C">خروج</button></div>';
+    document.getElementById("reload").onclick = () => location.reload();
+    document.getElementById("out2").onclick = () => { DB.Admin.logout(); location.reload(); };
+  }
+
   /* ---------------- الهيكل ---------------- */
   function shell() {
     const tabs = [["products", "المنتجات"], ["orders", "الطلبات"], ["reviews", "التقييمات"], ["alerts", "تنبيهات المخزون"], ["report", "التقرير"], ["users", "المستخدمين"], ["settings", "إعدادات المتجر"], ["coupons", "الكوبونات"], ["pages", "الصفحات"], ["payments", "طرق الدفع"], ["private", "ملاحظات خاصة"]];
@@ -755,6 +782,12 @@
     document.title = "لوحة إدارة " + state.settings.storeName;
 
     if (!DB.Admin.ok()) return login();
+    if (DB.live) {
+      const me = await DB.whoami();
+      if (!me.ok) return block(me);
+      state.role = me.role;
+      if (me.role === "viewer") state.viewOnly = true;
+    }
     try { state.products = await DB.getProducts(); } catch (e) { state.products = []; }
     const m = String(location.hash || "").match(/^#tab=([a-z]+)/);
     if (m) state.tab = m[1];
@@ -765,8 +798,8 @@
     if (DB.live && DB.user()) {
       const u = DB.user();
       document.getElementById("app").insertAdjacentHTML("afterbegin",
-        '<div class="note">UID حسابك: <b dir="ltr">' + esc(u.uid) + '</b> – لازم يكون مضاف في فايربيز: Data ← admins ← ' +
-        '<span dir="ltr">' + esc(u.uid) + ': true</span></div>');
+        '<div class="note">داخل كـ <b dir="ltr">' + esc(u.email || "") + '</b> – الـ UID: <b dir="ltr">' + esc(u.uid) + '</b>' +
+        (state.role === "viewer" ? ' – صلاحيتك «مشاهدة بس».' : '') + '</div>');
     }
     if (!DB.live) {
       document.getElementById("app").insertAdjacentHTML("afterbegin",

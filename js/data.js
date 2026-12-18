@@ -4,7 +4,8 @@ window.DB = (function () {
   const cfg = (window.AQSA && AQSA.firebase) || {};
   const live = !!(cfg.projectId && cfg.apiKey);
   const P = cfg.projectId || "";
-  const FS = "https://firestore.googleapis.com/v1/projects/" + P + "/databases/(default)/documents";
+  const DBID = encodeURIComponent(cfg.databaseId || "default");
+  const FS = "https://firestore.googleapis.com/v1/projects/" + P + "/databases/" + DBID + "/documents";
   const AUTH_KEY = "aqsa_auth_v1";
   const K = { prod: "aqsa_demo_products", set: "aqsa_demo_settings", priv: "aqsa_demo_private", coup: "aqsa_demo_coupons" };
 
@@ -130,9 +131,12 @@ window.DB = (function () {
     const d = await r.json().catch(() => null);
     if (!r.ok) {
       const st = (d && d.error && d.error.status) || "";
-      if (st === "PERMISSION_DENIED" || r.status === 403) throw new Error("القواعد رفضت العملية – اتأكد إن الإيميل ده مضاف في admins.");
+      if (st === "PERMISSION_DENIED" || r.status === 403) throw new Error("فايربيز رفضت العملية. يا إما القواعد لسه مش متعملها Publish (Firestore ← Rules ← Publish)، يا إما الحساب مش موجود في admins.");
       if (st === "UNAUTHENTICATED" || r.status === 401) throw new Error("لازم تسجّل دخول الأول.");
-      if (st === "NOT_FOUND" || r.status === 404) return null;
+      if (st === "NOT_FOUND" || r.status === 404) {
+        if (/does not exist/i.test(String((d.error && d.error.message) || ""))) throw new Error("قاعدة البيانات «" + (cfg.databaseId || "default") + "» مش موجودة في المشروع " + P + " – راجع اسم القاعدة في js/config.js.");
+        return null;
+      }
       if (st === "FAILED_PRECONDITION") throw new Error("الاستعلام ده محتاج Index – انشر firestore.indexes.json.");
       throw new Error("مش قادرين نوصل لقاعدة البيانات (" + r.status + ").");
     }
@@ -260,7 +264,7 @@ window.DB = (function () {
     if (!live) return normSettings(demoSettings());
     try {
       const d = await fsGetDoc("settings/public");
-      if (!d) { window.__aqsaOffline = "مفيش إعدادات في قاعدة البيانات – استورد seed الأول."; return normSettings(demoSettings()); }
+      if (!d) { window.__aqsaOffline = "قاعدة البيانات موجودة بس مفيهاش إعدادات – يا إما القواعد (firestore.rules) لسه محتاجة Publish، يا إما الاستيراد (firebase/seed.html) لسه ماتعملش."; return normSettings(demoSettings()); }
       return normSettings(d);
     } catch (e) { window.__aqsaOffline = String(e.message || e); return normSettings(demoSettings()); }
   }
@@ -477,6 +481,21 @@ window.DB = (function () {
   };
 
   const AKEY = "aqsa_admin_pw", ASESS = "aqsa_admin_ok";
+  async function whoami() {
+    if (!live) return { ok: true, role: "admin", local: true };
+    const s = session();
+    if (!s) return { ok: false, reason: "login" };
+    try {
+      let d = await fsGetDoc("admins/" + s.uid, true);
+      if (!d && s.email) d = await fsGetDoc("admins/" + String(s.email).toLowerCase(), true);
+      if (!d) return { ok: false, reason: "missing", uid: s.uid, email: s.email };
+      return { ok: true, role: d.role === "viewer" ? "viewer" : "admin", uid: s.uid, email: s.email };
+    } catch (e) {
+      const m = String((e && e.message) || "");
+      if (/رفضت|permission|PERMISSION/i.test(m)) return { ok: false, reason: "rules", message: m, uid: s.uid };
+      return { ok: false, reason: "error", message: m, uid: s.uid };
+    }
+  }
   const Admin = {
     pass() { return localStorage.getItem(AKEY) || "admin123"; },
     setPass(p) { if (String(p || "").length < 4) throw new Error("الباسورد 4 حروف على الأقل."); localStorage.setItem(AKEY, String(p)); },
@@ -517,6 +536,6 @@ window.DB = (function () {
   return { live, normCode, signIn, signOut, user, getProducts, saveProduct, deleteProduct,
            getSettings, saveSettings, getPrivate, savePrivate,
            getCoupons, getCoupon, saveCoupon, deleteCoupon, bumpCoupon,
-           Reviews, Alerts, Orders, Users, Admin, Staff, newOrderNum, seedAll,
+           Reviews, Alerts, Orders, Users, Admin, Staff, newOrderNum, seedAll, whoami,
            _resetDemo() { [K.prod, K.set, K.priv, K.coup].forEach(k => localStorage.removeItem(k)); } };
 })();
