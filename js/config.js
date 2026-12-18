@@ -12,11 +12,17 @@ window.AQSA = {
     projectId: "alaqsa-store-1",
     // اسم قاعدة البيانات في Firestore. الافتراضي في المشاريع الجديدة "default".
     // لو عندك قاعدة باسم تاني، غيّرها هنا.
-    databaseId: "default",
+    databaseId: "(default)",
     storageBucket: "alaqsa-store-1.firebasestorage.app",
     messagingSenderId: "624327229410",
     appId: "1:624327229410:web:43660178ff3517647443bb",
     measurementId: "G-PKPBR2V8LV"
+  },
+
+  // رابط الـCloudflare Worker اللي بيحفظ مفاتيح بايموب (worker/worker.js).
+  // سيبه فاضي لحد ما تنشره، وبعدها حط الرابط هنا (من غير / في الآخر).
+  paymob: {
+    workerUrl: ""
   },
 
   currency: "ج.م",

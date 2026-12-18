@@ -517,7 +517,7 @@
         '<label class="swrow"><span class="swtxt"><b>' + t + "</b><small>" + d + "</small></span>" +
         (ok ? "" : '<span class="soon">قريبًا</span>') +
         '<span class="sw"><input type="checkbox" id="pay_' + k + '" ' + (p[k] ? "checked" : "") + '><i></i></span></label>').join("") +
-      '<div class="btns"><button class="btn" id="savePay">حفظ طرق الدفع</button></div></div>';
+      '<div class="btns"><button class="btn" id="savePay">حفظ طرق الدفع</button></div></div>' + paymobCard();
     document.getElementById("savePay").onclick = async () => {
       const out = Object.assign({}, s);
       out.payments = {
@@ -530,6 +530,87 @@
       btn.disabled = true; btn.textContent = "بيحفظ…";
       try { state.settings = await DB.saveSettings(out); toast("طرق الدفع اتحفظت ✓"); tabPayments(); }
       catch (e) { alert(e.message); btn.disabled = false; btn.textContent = "حفظ طرق الدفع"; }
+    };
+    paymobWire();
+  }
+
+  /* ---------------- مفاتيح الدفع (Cloudflare Worker) ---------------- */
+  const PM_FIELDS = [["apiKey", "API Key", "من لوحة بايموب: Settings ← Account Info"], ["integrationId", "Integration ID", "رقم الـ Integration بتاع الأونلاين"], ["iframeId", "Iframe ID", "رقم الـ Iframe"], ["hmacSecret", "HMAC Secret", "للتأكد من إن الرد جاي من بايموب"]];
+  function pmUrl() { return ((window.AQSA.paymob && AQSA.paymob.workerUrl) || "").replace(/\/+$/, ""); }
+  function paymobCard() {
+    const u = pmUrl();
+    if (!u) {
+      return '<div class="card" style="margin-top:14px"><h2>مفاتيح الدفع (بايموب)</h2>' +
+        '<div class="note">لسه مش مربوط. المفاتيح بتتخزن في Cloudflare Worker، مش في كود الموقع ولا في قاعدة البيانات.</div>' +
+        '<div class="hint" style="margin-top:8px">الخطوات (مرة واحدة):</div>' +
+        '<ol class="pmsteps">' +
+        '<li>حساب مجاني على <b dir="ltr">cloudflare.com</b>.</li>' +
+        '<li>Workers &amp; Pages ← Create ← Worker ← الصق كود <b dir="ltr">worker/worker.js</b> ← Deploy.</li>' +
+        '<li>Storage &amp; Databases ← KV ← Create namespace باسم <b dir="ltr">aqsa-paymob</b>، وبعدها في الـWorker: Settings ← Bindings ← KV namespace ← الاسم <b dir="ltr">PAYMOB_KV</b>.</li>' +
+        '<li>Settings ← Variables: <b dir="ltr">ALLOWED_ORIGIN</b> = دومين موقعك، و<b dir="ltr">FIREBASE_PROJECT_ID</b> = <b dir="ltr">alaqsa-store-1</b>.</li>' +
+        '<li>انسخ رابط الـWorker وحطه في <b dir="ltr">js/config.js</b> في السطر <b dir="ltr">paymob.workerUrl</b>.</li>' +
+        '</ol></div>';
+    }
+    return '<div class="card" style="margin-top:14px"><h2>مفاتيح الدفع (بايموب)</h2>' +
+      '<div class="hint">بتتخزن في Cloudflare Worker (KV). الموقع بيشوف أول 4 حروف بس، والباقي مقنّع.</div>' +
+      '<div id="pmStat" class="note" style="margin-top:8px">بنجيب الحالة…</div>' +
+      PM_FIELDS.map(([k, t, d]) =>
+        '<div class="field" style="margin-top:10px"><label>' + t + '</label>' +
+        '<input id="pm_' + k + '" dir="ltr" autocomplete="off" placeholder="' + d + '"></div>').join("") +
+      '<div class="btns"><button class="btn" id="pmSave">حفظ المفاتيح</button>' +
+      '<button class="mini" id="pmTest" style="margin-inline-start:8px">اختبار الاتصال</button></div>' +
+      '<div class="hint" style="margin-top:8px">سيب الخانة فاضية لو مش عايز تغيّرها. القيم المحفوظة مش بتظهر كاملة تاني.</div></div>';
+  }
+  async function pmCall(path, body) {
+    const u = pmUrl();
+    if (!u) throw new Error("الـWorker لسه مش مربوط.");
+    if (!DB.live) throw new Error("الشاشة دي بتشتغل بعد ربط فايربيز ونشر الـWorker.");
+    const t = await DB.authToken();
+    if (!t) throw new Error("سجّل دخول تاني.");
+    const r = await fetch(u + path, {
+      method: body ? "POST" : "GET",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + t },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.error) throw new Error(d.error || ("HTTP " + r.status));
+    return d;
+  }
+  function pmRender(d) {
+    const box = document.getElementById("pmStat");
+    if (!box) return;
+    const any = PM_FIELDS.some(([k]) => d.has && d.has[k]);
+    if (!any) { box.textContent = "مفيش مفاتيح محفوظة لسه."; return; }
+    PM_FIELDS.forEach(([k, t]) => {
+      const inp = document.getElementById("pm_" + k);
+      if (inp && d.has && d.has[k]) inp.placeholder = "المتظبط: " + d.masked[k] + " (سيبها فاضية لو مش هتغيّرها)";
+    });
+    box.innerHTML = "المتظبط: " + PM_FIELDS.filter(([k]) => d.has[k]).map(([k, t]) => t + " <b dir=\"ltr\">" + esc(d.masked[k]) + "</b>").join(" · ") +
+      (d.updatedAt ? "<br><small>آخر تحديث: " + new Date(d.updatedAt).toLocaleString("ar-EG-u-nu-latn", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + "</small>" : "");
+  }
+  function paymobWire() {
+    if (!pmUrl()) return;
+    const stat = document.getElementById("pmStat");
+    pmCall("/keys").then(pmRender).catch(e => { if (stat) stat.textContent = e.message; });
+    const b = document.getElementById("pmSave");
+    if (b) b.onclick = async () => {
+      const body = {};
+      PM_FIELDS.forEach(([k]) => { const v = document.getElementById("pm_" + k).value.trim(); if (v) body[k] = v; });
+      if (!Object.keys(body).length) { alert("اكتب مفتاح واحد على الأقل."); return; }
+      b.disabled = true; b.textContent = "بيحفظ…";
+      try {
+        const d = await pmCall("/keys", body);
+        PM_FIELDS.forEach(([k]) => { document.getElementById("pm_" + k).value = ""; });
+        pmRender(d); toast("المفاتيح اتحفظت ✓");
+      } catch (e) { alert(e.message); }
+      b.disabled = false; b.textContent = "حفظ المفاتيح";
+    };
+    const t = document.getElementById("pmTest");
+    if (t) t.onclick = async () => {
+      t.disabled = true; t.textContent = "بيختبر…";
+      try { const d = await pmCall("/keys/test", {}); toast(d.message || "تمام ✓"); }
+      catch (e) { alert(e.message); }
+      t.disabled = false; t.textContent = "اختبار الاتصال";
     };
   }
 

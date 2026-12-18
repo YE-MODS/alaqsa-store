@@ -4,7 +4,7 @@ window.DB = (function () {
   const cfg = (window.AQSA && AQSA.firebase) || {};
   const live = !!(cfg.projectId && cfg.apiKey);
   const P = cfg.projectId || "";
-  const DBID = encodeURIComponent(cfg.databaseId || "default");
+  const DBID = encodeURIComponent(cfg.databaseId || "(default)");
   const FS = "https://firestore.googleapis.com/v1/projects/" + P + "/databases/" + DBID + "/documents";
   const AUTH_KEY = "aqsa_auth_v1";
   const K = { prod: "aqsa_demo_products", set: "aqsa_demo_settings", priv: "aqsa_demo_private", coup: "aqsa_demo_coupons" };
@@ -134,7 +134,7 @@ window.DB = (function () {
       if (st === "PERMISSION_DENIED" || r.status === 403) throw new Error("فايربيز رفضت العملية. يا إما القواعد لسه مش متعملها Publish (Firestore ← Rules ← Publish)، يا إما الحساب مش موجود في admins.");
       if (st === "UNAUTHENTICATED" || r.status === 401) throw new Error("لازم تسجّل دخول الأول.");
       if (st === "NOT_FOUND" || r.status === 404) {
-        if (/does not exist/i.test(String((d.error && d.error.message) || ""))) throw new Error("قاعدة البيانات «" + (cfg.databaseId || "default") + "» مش موجودة في المشروع " + P + " – راجع اسم القاعدة في js/config.js.");
+        if (/does not exist/i.test(String((d.error && d.error.message) || ""))) throw new Error("قاعدة البيانات «" + (cfg.databaseId || "(default)") + "» مش موجودة في المشروع " + P + " – راجع اسم القاعدة في js/config.js.");
         return null;
       }
       if (st === "FAILED_PRECONDITION") throw new Error("الاستعلام ده محتاج Index – انشر firestore.indexes.json.");
@@ -533,7 +533,7 @@ window.DB = (function () {
     return true;
   }
 
-  return { live, normCode, signIn, signOut, user, getProducts, saveProduct, deleteProduct,
+  return { live, normCode, signIn, signOut, user, authToken: token, getProducts, saveProduct, deleteProduct,
            getSettings, saveSettings, getPrivate, savePrivate,
            getCoupons, getCoupon, saveCoupon, deleteCoupon, bumpCoupon,
            Reviews, Alerts, Orders, Users, Admin, Staff, newOrderNum, seedAll, whoami,
