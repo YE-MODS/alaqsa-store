@@ -15,7 +15,7 @@
   document.getElementById("crumbNow").textContent = title;
   document.title = title + " | " + S.storeName;
 
-  const state = { f: qs.get("f") || "all", sort: "new", q: "" };
+  const state = { f: qs.get("f") || "all", sort: "new", q: qs.get("q") || "" };
   const chipsEl = document.getElementById("chips");
 
   function chips() {
@@ -49,7 +49,8 @@
     state.f = b.getAttribute("data-f"); chips(); apply();
   });
   document.getElementById("sort").addEventListener("change", e => { state.sort = e.target.value; apply(); });
-  document.getElementById("q").addEventListener("input", e => { state.q = e.target.value; apply(); });
+  const qi = document.getElementById("q");
+  if (qi) { if (state.q) qi.value = state.q; qi.addEventListener("input", e => { state.q = e.target.value; apply(); }); }
 
   chips(); apply();
 })();

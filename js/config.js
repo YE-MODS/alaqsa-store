@@ -2,18 +2,18 @@
    إعدادات الموقع
    عدّل الجزء ده بس، ومتحطش فيه أي مفتاح سري.
    الـ apiKey بتاع فايربيز مش سر – ده معرّف المشروع وبيظهر في أي موقع بيستخدم
-   فايربيز. الحماية الحقيقية بتيجي من القواعد (firebase/database.rules.json).
+   فايربيز. الحماية الحقيقية بتيجي من القواعد (firestore.rules).
    ========================================================================== */
 window.AQSA = {
-  // لو سيبتها فاضية، الموقع يشتغل "وضع تجريبي" بالبيانات اللي في js/demo.js
+  // لو سيبت apiKey أو projectId فاضي، الموقع يشتغل "وضع تجريبي" على الجهاز
   firebase: {
-    apiKey: "",
-    authDomain: "",
-    databaseURL: "",
-    projectId: "",
-    storageBucket: "",
-    messagingSenderId: "",
-    appId: ""
+    apiKey: "AIzaSyCg0xLL_FwK3WXay4LqrTaklsRdprt5qFI",
+    authDomain: "alaqsa-store-1.firebaseapp.com",
+    projectId: "alaqsa-store-1",
+    storageBucket: "alaqsa-store-1.firebasestorage.app",
+    messagingSenderId: "624327229410",
+    appId: "1:624327229410:web:43660178ff3517647443bb",
+    measurementId: "G-PKPBR2V8LV"
   },
 
   currency: "ج.م",
