@@ -475,3 +475,30 @@ body.cart-open .fabwa{display:none}
 [data-theme="dark"] .stp.st-new{background:#3A2E14;color:#F2C879}
 
 .dbwarn{position:fixed;bottom:0;inset-inline:0;background:#B3261E;color:#fff;font-size:12.5px;line-height:1.6;padding:8px 14px;z-index:99;text-align:center}
+
+/* ---------- الدفع بالتحويل ---------- */
+.tfbox{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--sand1,#FBF9F4);margin-top:10px}
+.tf-lbl{font-size:11.5px;color:var(--muted);margin-bottom:4px}
+.tf-num{display:flex;align-items:center;gap:10px;background:var(--card);border:1px dashed var(--sand3);border-radius:11px;padding:9px 12px}
+.tf-num b{font-size:17px;letter-spacing:.5px;flex:1;font-weight:800}
+.tf-num button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:800;font-family:inherit;cursor:pointer;color:var(--ink2)}
+.tf-name{font-size:12px;color:var(--ink2);margin-top:6px}
+.tf-steps{margin:10px 0 4px;padding-inline-start:18px;font-size:12.5px;line-height:1.9;color:var(--ink2)}
+.tf-steps b{color:var(--ink)}
+.tf-prev{margin-top:8px}
+.tf-prev img{max-width:100%;border-radius:10px;border:1px solid var(--line);display:block}
+.tf-prev .sz{font-size:11.5px;color:var(--muted);margin-top:4px}
+.tf-prev .rmimg{border:0;background:none;color:#B3261E;font-size:12px;font-weight:800;cursor:pointer;padding:4px 0;font-family:inherit}
+.stp.st-wait{background:#FFF1D6;color:#8A6410}
+.stp.st-ok{background:#E4F4EF;color:#0B6A5B}
+.stp.st-bad{background:#FBE3E1;color:#B3261E}
+[data-theme="dark"] .stp.st-wait{background:#3A2F1B;color:#E9C68C}
+[data-theme="dark"] .stp.st-ok{background:#12312B;color:#7FD8C4}
+[data-theme="dark"] .stp.st-bad{background:#3A1D1B;color:#F0A9A2}
+[data-theme="dark"] .tfbox{background:#1B1F25}
+[data-theme="dark"] .tf-num{background:#14171C;border-color:#4A3F2A}
+.tfhide{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.tfpick{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;border:1.5px dashed var(--sand3);
+  background:var(--card);color:var(--ink);border-radius:11px;padding:11px 14px;font-size:13px;font-weight:800;cursor:pointer}
+.tfpick:hover{background:var(--sand1,#FBF9F4)}
+[data-theme="dark"] .tfpick{background:#14171C;border-color:#4A3F2A;color:#F2EDE3}
