@@ -21,7 +21,7 @@
   function chips() {
     const list = [["all", "الكل"], ["offers", "عروض"], ["in", "متوفر"]];
     let html = list.map(([k, t]) => '<button class="chip' + (state.f === k ? " on" : "") + '" data-f="' + k + '">' + t + "</button>").join("");
-    if (!catId) html += AQSA.categories.map(c => '<a class="chip" href="category.html?c=' + c.id + '">' + UI.esc(c.name) + "</a>").join("");
+    if (!catId) html += AQSA.categories.map(c => '<a class="chip" href="' + AQSA_BASE + 'category/?c=' + c.id + '">' + UI.esc(c.name) + "</a>").join("");
     chipsEl.innerHTML = html;
   }
 

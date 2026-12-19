@@ -6,7 +6,7 @@
   document.title = page.title + " | " + S.storeName;
 
   document.getElementById("crumb").innerHTML =
-    '<a href="index.html">الرئيسية</a><span>/</span><span>' + UI.esc(page.title) + "</span>";
+    '<a href="' + HOME + '">الرئيسية</a><span>/</span><span>' + UI.esc(page.title) + "</span>";
   document.getElementById("pgTitle").textContent = page.title;
 
   function blocks(text) {
@@ -28,7 +28,7 @@
       (S.phone ? '<a class="row" href="tel:' + UI.esc(String(S.phone).replace(/\s/g, "")) + '">' +
         '<span style="color:var(--ink2)">' + UI.I.cash + "</span><span><b>تليفون</b><small>" + UI.esc(S.phone) + "</small></span></a>" : "") +
       S.branches.map(b => '<div class="row"><span style="color:var(--teal)">' + UI.I.pin + "</span><span><b>" + UI.esc(b.name) +
-        "</b><small>" + UI.esc(b.addr) + " · " + UI.esc(b.hours || S.hours) + "</small></span></div>").join("") +
+        "</b><small>" + UI.esc(b.hours || S.hours) + "</small></span></div>").join("") +
       "</div>";
   } else if (key === "returns") {
     extra.innerHTML = '<div class="cbox"><a class="row" href="' + UI.waHref(S, "مرحبًا، عايز أستبدل أو أرجّع منتج") + '" target="_blank" rel="noopener">' +

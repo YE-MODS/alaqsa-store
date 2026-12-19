@@ -222,7 +222,14 @@ window.DB = (function () {
     const out = {};
     for (const k in DEF) out[k] = (s[k] === undefined || s[k] === null) ? DEF[k] : s[k];
 
-    if (!Array.isArray(out.branches) || !out.branches.length) out.branches = DEF.branches;
+    /* الفروع: اسم + تليفون + مواعيد بس. أي عنوان قديم متخزن بيتشال هنا. */
+    const brs = Array.isArray(out.branches) ? out.branches : [];
+    out.branches = (brs.length ? brs : DEF.branches).map(b => ({
+      name: String((b && b.name) || "").trim(),
+      phone: String((b && b.phone) || "").trim(),
+      hours: String((b && b.hours) || "").trim()
+    })).filter(b => b.name);
+    if (!out.branches.length) out.branches = DEF.branches.map(b => ({ name: b.name, phone: b.phone, hours: b.hours }));
 
     const sh = s.shipping || {};
     const govs = (Array.isArray(sh.governorates) && sh.governorates.length) ? sh.governorates : DEF.shipping.governorates;
@@ -241,11 +248,25 @@ window.DB = (function () {
     out.ownerEmail = String(out.ownerEmail || "").trim().toLowerCase();
 
     const pay = s.payments || {};
+    /* الدفع بالتحويل: كل طريقة ليها تشغيل/إيقاف ورقم (أو عنوان إنستاباي) واسم صاحبه.
+       الأرقام جاية من الإعدادات بس – مفيش أي رقم ثابت في الكود. */
+    const TF_KEYS = ["vodafone", "etisalat", "orange", "we", "instapay"];
+    const tfIn = pay.transfer || {};
+    const tfOut = { on: tfIn.on === undefined ? true : !!tfIn.on };
+    TF_KEYS.forEach(k => {
+      const m = tfIn[k] || {};
+      tfOut[k] = {
+        on: m.on === undefined ? true : !!m.on,
+        num: String(m.num || "").trim(),
+        name: String(m.name || "").trim()
+      };
+    });
     out.payments = {
       cash: pay.cash === undefined ? DEF.payments.cash : !!pay.cash,
       wallet: pay.wallet === undefined ? DEF.payments.wallet : !!pay.wallet,
       card: pay.card === undefined ? DEF.payments.card : !!pay.card,
-      paymob: pay.paymob === undefined ? DEF.payments.paymob : !!pay.paymob
+      paymob: pay.paymob === undefined ? DEF.payments.paymob : !!pay.paymob,
+      transfer: tfOut
     };
 
     const pg = s.pages || {};
@@ -264,7 +285,7 @@ window.DB = (function () {
     if (!live) return normSettings(demoSettings());
     try {
       const d = await fsGetDoc("settings/public");
-      if (!d) { window.__aqsaOffline = "قاعدة البيانات موجودة بس مفيهاش إعدادات – يا إما القواعد (firestore.rules) لسه محتاجة Publish، يا إما الاستيراد (firebase/seed.html) لسه ماتعملش."; return normSettings(demoSettings()); }
+      if (!d) { window.__aqsaOffline = "قاعدة البيانات موجودة بس مفيهاش إعدادات – يا إما القواعد (firestore.rules) لسه محتاجة Publish، يا إما الاستيراد (seed/) لسه ماتعملش."; return normSettings(demoSettings()); }
       return normSettings(d);
     } catch (e) { window.__aqsaOffline = String(e.message || e); return normSettings(demoSettings()); }
   }
@@ -426,6 +447,48 @@ window.DB = (function () {
     }
   };
 
+  /* صور التحويل: مستند لوحده في مجموعة transfers عشان مستند الطلب يفضل خفيف */
+  const Transfers = {
+    async add(t) {
+      const rec = {
+        order: String(t.order || ""), method: String(t.method || ""),
+        tx: String(t.tx || ""), from: String(t.from || ""),
+        data: String(t.data || ""), ts: Date.now()
+      };
+      if (live) { const d = await fsAdd("transfers", rec, false); return d ? d.id : ""; }
+      const a = colGet("transfers"), id = rid("tr");
+      a.unshift(Object.assign({ id: id }, rec));
+      colSet("transfers", a);
+      return id;
+    },
+    async get(id) {
+      id = String(id || "");
+      if (!id) return null;
+      if (live) return await fsGetDoc("transfers/" + id, true);
+      return colGet("transfers").find(x => x.id === id) || null;
+    },
+    async remove(id) {
+      if (live) await fsDel("transfers/" + id, true);
+      else colSet("transfers", colGet("transfers").filter(x => x.id !== id));
+    }
+  };
+
+  /* خصم المخزون بعد تأكيد التحويل. بيرجّع أسماء المنتجات اللي مخزونها مكنش كفاية. */
+  async function deductStock(items) {
+    const missing = [];
+    const all = await getProducts();
+    for (const it of (items || [])) {
+      const p = all.find(x => x.id === it.id);
+      if (!p) { missing.push(it.name || it.id); continue; }
+      const have = Math.max(0, Math.round(num(p.stock)));
+      const want = Math.max(0, Math.round(num(it.qty)));
+      if (have < want) missing.push(p.name);
+      const left = Math.max(0, have - want);
+      if (left !== have) await saveProduct(Object.assign({}, p, { stock: left }));
+    }
+    return missing;
+  }
+
   /* حساب العميل ونقاطه: محفوظ على الجهاز (مش جزء من قاعدة المتجر) */
   const UKEY = "aqsa_users_v1", SKEY = "aqsa_user_session";
   const Users = {
@@ -489,7 +552,9 @@ window.DB = (function () {
       let d = await fsGetDoc("admins/" + s.uid, true);
       if (!d && s.email) d = await fsGetDoc("admins/" + String(s.email).toLowerCase(), true);
       if (!d) return { ok: false, reason: "missing", uid: s.uid, email: s.email };
-      return { ok: true, role: d.role === "viewer" ? "viewer" : "admin", uid: s.uid, email: s.email };
+      const role = String(d.role || "").trim().toLowerCase();
+      if (role !== "admin" && role !== "viewer") return { ok: false, reason: "badrole", message: "مستند الأدمن بتاعك مفيهوش دور صريح. حط role = admin أو viewer.", uid: s.uid, email: s.email };
+      return { ok: true, role: role, uid: s.uid, email: s.email };
     } catch (e) {
       const m = String((e && e.message) || "");
       if (/رفضت|permission|PERMISSION/i.test(m)) return { ok: false, reason: "rules", message: m, uid: s.uid };
@@ -536,6 +601,6 @@ window.DB = (function () {
   return { live, normCode, signIn, signOut, user, authToken: token, getProducts, saveProduct, deleteProduct,
            getSettings, saveSettings, getPrivate, savePrivate,
            getCoupons, getCoupon, saveCoupon, deleteCoupon, bumpCoupon,
-           Reviews, Alerts, Orders, Users, Admin, Staff, newOrderNum, seedAll, whoami,
+           Reviews, Alerts, Orders, Transfers, deductStock, Users, Admin, Staff, newOrderNum, seedAll, whoami,
            _resetDemo() { [K.prod, K.set, K.priv, K.coup].forEach(k => localStorage.removeItem(k)); } };
 })();

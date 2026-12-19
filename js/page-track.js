@@ -18,11 +18,17 @@
     }
     const steps = [["new", "اتسجل"], ["shipped", "اتشحن"], ["delivered", "اتسلّم"]];
     const idx = o.status === "delivered" ? 2 : o.status === "shipped" ? 1 : 0;
+    const payNote = o.status === "wait_confirm"
+      ? '<div class="hintline" style="margin-top:8px">مستنيين نأكد التحويل – عادةً بنأكده في نفس اليوم. لو اتأخر كلمنا على واتساب.</div>'
+      : o.status === "rejected"
+        ? '<div class="hintline" style="margin-top:8px">التحويل مااتأكدش. كلمنا على واتساب عشان نراجع معاك صورة التحويل.</div>'
+        : "";
     res.innerHTML =
       '<div class="trackcard">' +
       '<div class="th"><b>طلب ' + UI.esc(o.num) + "</b>" + X.statusPill(o.status) + "</div>" +
       '<div class="steps">' + steps.map((s, i) =>
         '<div class="step' + (i <= idx ? " on" : "") + '"><i></i><span>' + s[1] + "</span></div>").join("") + "</div>" +
+      payNote +
       '<div class="titems">' + (o.items || []).map(i =>
         '<div class="ti"><span>' + UI.esc(i.name) + (i.opt ? " <small>(" + UI.esc(i.opt) + ")</small>" : "") + " ×" + i.qty +
         "</span><span>" + UI.money(i.price * i.qty) + " " + AQSA.currency + "</span></div>").join("") + "</div>" +

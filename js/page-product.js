@@ -9,16 +9,16 @@
   const p = products.find(x => x.id === id);
   const pd = document.getElementById("pd");
   if (!p) {
-    document.getElementById("crumb").innerHTML = '<a href="index.html">الرئيسية</a><span>/</span><span>المنتج</span>';
-    pd.innerHTML = '<div class="empty" style="grid-column:1/-1"><span class="em">😕</span>المنتج ده مش موجود أو اتشال.<br><a class="btn sm" style="margin-top:12px" href="category.html">شوف المنتجات التانية</a></div>';
+    document.getElementById("crumb").innerHTML = '<a href="' + HOME + '">الرئيسية</a><span>/</span><span>المنتج</span>';
+    pd.innerHTML = '<div class="empty" style="grid-column:1/-1"><span class="em">😕</span>المنتج ده مش موجود أو اتشال.<br><a class="btn sm" style="margin-top:12px" href="' + AQSA_BASE + 'category/">شوف المنتجات التانية</a></div>';
     return;
   }
 
   const c = UI.catOf(p.cat), o = UI.off(p), out = !(p.stock > 0);
-  const imgs = (p.imgs && p.imgs.length) ? p.imgs : [UI.img(p)];
+  const imgs = ((p.imgs && p.imgs.length) ? p.imgs : [UI.img(p)]).map(UI.abs);
   document.title = p.name + " | " + S.storeName;
   document.getElementById("crumb").innerHTML =
-    '<a href="index.html">الرئيسية</a><span>/</span><a href="category.html?c=' + p.cat + '">' + UI.esc(c.name) + "</a><span>/</span><span>" + UI.esc(p.name) + "</span>";
+    '<a href="' + HOME + '">الرئيسية</a><span>/</span><a href="' + AQSA_BASE + 'category/?c=' + p.cat + '">' + UI.esc(c.name) + "</a><span>/</span><span>" + UI.esc(p.name) + "</span>";
 
   const st = X.openStatus(S);
 

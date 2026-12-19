@@ -184,7 +184,7 @@
     let imgs = (v.imgs || []).slice();
     const drawImgs = () => {
       const box = document.getElementById("fImgs");
-      box.innerHTML = imgs.length ? imgs.map((s, i) => '<div class="im"><img src="' + esc(s) + '" alt=""><button type="button" data-x="' + i + '">×</button></div>').join("")
+      box.innerHTML = imgs.length ? imgs.map((s, i) => '<div class="im"><img src="' + esc(UI.abs(s)) + '" alt=""><button type="button" data-x="' + i + '">×</button></div>').join("")
         : '<span class="hint">مفيش صور – الصورة الأولى هي اللي تظهر في الكارت.</span>';
       box.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { imgs.splice(+b.getAttribute("data-x"), 1); drawImgs(); });
     };
@@ -352,7 +352,7 @@
 
       '<div class="card"><h2>الفروع</h2><div class="hint">تعديل بيانات كل فرع.</div>' +
       s.branches.map((b, i) => '<div class="frow" style="margin-bottom:10px"><div class="field"><label>اسم الفرع ' + (i + 1) + '</label><input id="b' + i + '_name" value="' + esc(b.name) + '"></div>' +
-        '<div class="field"><label>العنوان</label><input id="b' + i + '_addr" value="' + esc(b.addr) + '"></div>' +
+        
         '<div class="field"><label>التليفون</label><input id="b' + i + '_phone" dir="ltr" value="' + esc(b.phone || "") + '"></div>' +
         '<div class="field"><label>المواعيد</label><input id="b' + i + '_hours" value="' + esc(b.hours || "") + '"></div></div>').join("") +
       "</div>" +
@@ -372,7 +372,6 @@
       out.ownerEmail = document.getElementById("s_ownerEmail").value;
       out.branches = s.branches.map((b, i) => ({
         name: document.getElementById("b" + i + "_name").value,
-        addr: document.getElementById("b" + i + "_addr").value,
         phone: document.getElementById("b" + i + "_phone").value,
         hours: document.getElementById("b" + i + "_hours").value
       }));
@@ -482,7 +481,7 @@
       keys.map(([k, label]) => '<div class="card"><div class="field"><label>عنوان الصفحة</label>' +
         '<input id="pg_' + k + '_t" value="' + esc(s.pages[k].title) + '"></div>' +
         '<div class="field"><label>النص</label><textarea id="pg_' + k + '_b" rows="7">' + esc(s.pages[k].body) + "</textarea></div>" +
-        '<a class="mini" href="page.html?p=' + k + '" target="_blank" style="display:inline-block">معاينة الصفحة ↗</a></div>').join("") +
+        '<a class="mini" href="' + AQSA_BASE + 'page/?p=' + k + '" target="_blank" style="display:inline-block">معاينة الصفحة ↗</a></div>').join("") +
       '<div class="btns"><button class="btn" id="savePg">حفظ الصفحات</button></div>';
     document.getElementById("savePg").onclick = async () => {
       const out = Object.assign({}, s);
@@ -517,21 +516,58 @@
         '<label class="swrow"><span class="swtxt"><b>' + t + "</b><small>" + d + "</small></span>" +
         (ok ? "" : '<span class="soon">قريبًا</span>') +
         '<span class="sw"><input type="checkbox" id="pay_' + k + '" ' + (p[k] ? "checked" : "") + '><i></i></span></label>').join("") +
-      '<div class="btns"><button class="btn" id="savePay">حفظ طرق الدفع</button></div></div>' + paymobCard();
-    document.getElementById("savePay").onclick = async () => {
+      '<div class="btns"><button class="btn" id="savePay">حفظ طرق الدفع</button></div></div>' + paymobCard() + transferCard(s);
+    const savePayments = async (btn) => {
       const out = Object.assign({}, s);
+      const tf = { on: document.getElementById("tf_all").checked };
+      TF_ROWS.forEach(([k]) => {
+        tf[k] = {
+          on: document.getElementById("tf_on_" + k).checked,
+          num: document.getElementById("tf_num_" + k).value.trim(),
+          name: document.getElementById("tf_name_" + k).value.trim()
+        };
+      });
       out.payments = {
         cash: document.getElementById("pay_cash").checked,
         wallet: document.getElementById("pay_wallet").checked,
         card: document.getElementById("pay_card").checked,
-        paymob: p.paymob
+        paymob: p.paymob,
+        transfer: tf
       };
-      const btn = document.getElementById("savePay");
+      const old = btn.textContent;
       btn.disabled = true; btn.textContent = "بيحفظ…";
       try { state.settings = await DB.saveSettings(out); toast("طرق الدفع اتحفظت ✓"); tabPayments(); }
-      catch (e) { alert(e.message); btn.disabled = false; btn.textContent = "حفظ طرق الدفع"; }
+      catch (e) { alert(e.message); btn.disabled = false; btn.textContent = old; }
     };
+    document.getElementById("savePay").onclick = function () { savePayments(this); };
+    const b2 = document.getElementById("savePay2");
+    if (b2) b2.onclick = function () { savePayments(this); };
     paymobWire();
+  }
+
+  /* ---------------- الدفع بالتحويل اليدوي ---------------- */
+  const TF_ROWS = [
+    ["vodafone", "فودافون كاش", "رقم المحفظة", "010xxxxxxxx"],
+    ["etisalat", "اتصالات كاش", "رقم المحفظة", "011xxxxxxxx"],
+    ["orange", "أورنج كاش", "رقم المحفظة", "012xxxxxxxx"],
+    ["we", "WE كاش", "رقم المحفظة", "015xxxxxxxx"],
+    ["instapay", "إنستاباي", "عنوان إنستاباي (IPA أو رقم موبايل)", "name@instapay"]
+  ];
+  function transferCard(s) {
+    const t = (s.payments && s.payments.transfer) || {};
+    return '<div class="card" style="margin-top:14px"><h2>الدفع بالتحويل</h2>' +
+      '<div class="hint">العميل بيحوّل على الرقم اللي تكتبه هنا، بيرفع صورة التحويل ورقم العملية، والطلب يوصلك «بانتظار تأكيد التحويل» لحد ما تأكده من تبويب الطلبات.</div>' +
+      '<div class="note">أي طريقة من غير رقم مش هتظهر للعميل خالص. الأرقام دي بس اللي بتظهر – مفيش أي رقم متخزن في كود الموقع.</div>' +
+      '<label class="swrow"><span class="swtxt"><b>تشغيل الدفع بالتحويل</b><small>لو قفلته، كل الطرق اللي تحت تختفي من السلة</small></span>' +
+      '<span class="sw"><input type="checkbox" id="tf_all" ' + (t.on !== false ? "checked" : "") + '><i></i></span></label>' +
+      TF_ROWS.map(([k, name, lbl, ph]) => {
+        const m = t[k] || {};
+        return '<div class="tfrow"><label class="swrow"><span class="swtxt"><b>' + name + "</b><small>" + lbl + "</small></span>" +
+          '<span class="sw"><input type="checkbox" id="tf_on_' + k + '" ' + (m.on !== false ? "checked" : "") + "><i></i></span></label>" +
+          '<div class="field"><label>' + lbl + '</label><input id="tf_num_' + k + '" dir="ltr" value="' + esc(m.num || "") + '" placeholder="' + ph + '"></div>' +
+          '<div class="field"><label>الاسم اللي بيظهر للعميل (اختياري)</label><input id="tf_name_' + k + '" value="' + esc(m.name || "") + '"></div></div>';
+      }).join("") +
+      '<div class="btns"><button class="btn" id="savePay2">حفظ بيانات التحويل</button></div></div>';
   }
 
   /* ---------------- مفاتيح الدفع (Cloudflare Worker) ---------------- */
@@ -632,7 +668,16 @@
   }
 
   /* ---------------- الطلبات ---------------- */
-  const OSTAT = { new: ["جديد", "st-new"], shipped: ["تم الشحن", "st-ship"], delivered: ["تم التسليم", "st-done"] };
+  const OSTAT = {
+    new: ["جديد", "st-new"],
+    wait_confirm: ["بانتظار تأكيد التحويل", "st-wait"],
+    confirmed: ["اتأكد التحويل", "st-ok"],
+    rejected: ["التحويل مرفوض", "st-bad"],
+    shipped: ["تم الشحن", "st-ship"],
+    delivered: ["تم التسليم", "st-done"]
+  };
+  const TF_LABEL = { vodafone: "فودافون كاش", etisalat: "اتصالات كاش", orange: "أورنج كاش", we: "WE كاش", instapay: "إنستاباي" };
+  const tfLabel = k => TF_LABEL[k] || k || "";
   const fmtDT = ts => { try { return new Date(ts).toLocaleString("ar-EG-u-nu-latn", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } };
 
   async function tabOrders() {
@@ -644,33 +689,90 @@
       return;
     }
     state.orders = list;
-    const c = { new: 0, shipped: 0, delivered: 0 };
+    const c = { new: 0, wait_confirm: 0, confirmed: 0, rejected: 0, shipped: 0, delivered: 0 };
     list.forEach(o => { c[o.status] = (c[o.status] || 0) + 1; });
     body.innerHTML = '<div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">' +
       '<div style="flex:1"><h2>الطلبات (' + list.length + ")</h2>" +
-      '<div class="hint" style="margin:0">جديد ' + c.new + " · اتشحن " + c.shipped + " · اتسلّم " + c.delivered + "</div></div>" +
+      '<div class="hint" style="margin:0">جديد ' + c.new + " · بانتظار التحويل " + c.wait_confirm + " · اتأكد " + c.confirmed + " · اتشحن " + c.shipped + " · اتسلّم " + c.delivered + "</div></div>" +
       '<select id="ofilter" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px">' +
-      '<option value="">كل الطلبات</option><option value="new">جديد</option><option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option></select></div>' +
+      '<option value="">كل الطلبات</option><option value="wait_confirm">بانتظار تأكيد التحويل</option>' +
+      '<option value="new">جديد</option><option value="confirmed">اتأكد التحويل</option><option value="rejected">التحويل مرفوض</option>' +
+      '<option value="shipped">تم الشحن</option><option value="delivered">تم التسليم</option></select></div>' +
       '<div class="ordlist" id="ordBox"></div></div>';
     const draw = () => {
       const f = document.getElementById("ofilter").value;
       const rows = list.filter(o => !f || o.status === f);
-      document.getElementById("ordBox").innerHTML = rows.length ? rows.map(o =>
-        '<div class="ordrow admin"><div class="oh"><b>' + esc(o.num) + "</b>" + statusPill(o.status) +
+      document.getElementById("ordBox").innerHTML = rows.length ? rows.map(o => {
+        const tf = o.transfer || null;
+        const tfBox = tf ? '<div class="tfadmin">' +
+          '<div class="tfl"><b>تحويل ' + esc(tfLabel(tf.method)) + "</b>" +
+          (tf.num ? ' · <span dir="ltr">' + esc(tf.num) + "</span>" : "") +
+          (tf.tx ? ' · رقم العملية <span dir="ltr">' + esc(tf.tx) + "</span>" : "") +
+          (tf.from ? ' · من <span dir="ltr">' + esc(tf.from) + "</span>" : "") + "</div>" +
+          '<div class="of">' +
+          (tf.img ? '<button class="mini" data-img="' + esc(o.num) + '">صورة التحويل</button>' : '<span class="muted" style="font-size:12px">مفيش صورة</span>') +
+          (o.status === "wait_confirm"
+            ? '<button class="mini ok" data-ok="' + esc(o.num) + '">تأكيد التحويل</button>' +
+              '<button class="mini del" data-rj="' + esc(o.num) + '">رفض</button>' : "") +
+          "</div>" +
+          '<div class="tfimg" id="tfimg-' + esc(o.num) + '"></div></div>' : "";
+        return '<div class="ordrow admin"><div class="oh"><b>' + esc(o.num) + "</b>" + statusPill(o.status) +
         '<span class="muted" style="font-size:11.5px">' + fmtDT(o.ts) + "</span></div>" +
         '<div class="od"><b>' + esc(o.name) + "</b> · " + esc(o.phone) + " · " + esc(o.gov || "") + "</div>" +
         '<div class="od small">' + (o.items || []).map(i => esc(i.name) + " ×" + i.qty).join(" · ") + "</div>" +
         '<div class="of"><span class="tot">' + money(o.total) + " ج.م</span>" +
         '<select data-st="' + esc(o.num) + '">' + Object.keys(OSTAT).map(k => '<option value="' + k + '"' + (o.status === k ? " selected" : "") + ">" + OSTAT[k][0] + "</option>").join("") + "</select>" +
-        '<a class="mini" href="' + waLink(o.phone, "مرحبًا " + o.name + "، بخصوص طلبك " + o.num) + '" target="_blank" rel="noopener">واتساب</a></div></div>').join("")
+        '<a class="mini" href="' + waLink(o.phone, "مرحبًا " + o.name + "، بخصوص طلبك " + o.num) + '" target="_blank" rel="noopener">واتساب</a></div>' +
+        tfBox + "</div>";
+      }).join("")
         : '<div class="empty">مفيش طلبات في الفلتر ده.</div>';
       document.querySelectorAll("[data-st]").forEach(sel => sel.onchange = async () => {
         try { await DB.Orders.setStatus(sel.getAttribute("data-st"), sel.value); toast("حالة الطلب اتحدثت"); tabOrders(); }
         catch (e) { alert(e.message); }
       });
+      document.querySelectorAll("[data-img]").forEach(b => b.onclick = async () => {
+        const num = b.getAttribute("data-img");
+        const o = list.find(x => x.num === num);
+        const box = document.getElementById("tfimg-" + num);
+        if (!o || !o.transfer || !box) return;
+        if (box.innerHTML) { box.innerHTML = ""; return; }
+        box.innerHTML = '<div class="hintline">بنجيب الصورة…</div>';
+        try {
+          const tr = await DB.Transfers.get(o.transfer.img);
+          box.innerHTML = (tr && tr.data)
+            ? '<a href="' + tr.data + '" target="_blank" rel="noopener" title="افتح بالحجم الكامل"><img src="' + tr.data + '" alt="صورة التحويل"></a>' +
+              '<div class="muted" style="font-size:11.5px;margin-top:4px">دوس على الصورة تفتحها بالحجم الكامل</div>'
+            : '<div class="err">مفيش صورة محفوظة للطلب ده.</div>';
+        } catch (e) { box.innerHTML = '<div class="err">' + esc(e.message) + "</div>"; }
+      });
+      document.querySelectorAll("[data-ok]").forEach(b => b.onclick = async () => {
+        const num = b.getAttribute("data-ok");
+        if (!confirm("تأكيد التحويل معناه إن الفلوس وصلت: الطلب يبقى مؤكد والمخزون يتخصم. متأكد؟")) return;
+        b.disabled = true;
+        try {
+          const miss = await confirmOrder(num);
+          toast(miss.length ? "اتأكد الطلب، بس المخزون مكنش كفاية في: " + miss.join("، ") : "اتأكد التحويل والطلب، والمخزون اتخصم ✓");
+          tabOrders();
+        } catch (e) { alert(e.message); b.disabled = false; }
+      });
+      document.querySelectorAll("[data-rj]").forEach(b => b.onclick = async () => {
+        const num = b.getAttribute("data-rj");
+        if (!confirm("رفض التحويل؟ الطلب هيتعلّم «التحويل مرفوض».")) return;
+        b.disabled = true;
+        try { await DB.Orders.setStatus(num, "rejected"); toast("التحويل اترفض"); tabOrders(); }
+        catch (e) { alert(e.message); b.disabled = false; }
+      });
     };
     document.getElementById("ofilter").onchange = draw;
     draw();
+  }
+  /* تأكيد التحويل: يخصم المخزون الأول وبعدين يغيّر الحالة */
+  async function confirmOrder(num) {
+    const o = (state.orders || []).find(x => x.num === num);
+    if (!o) throw new Error("الطلب مش موجود");
+    const miss = await DB.deductStock(o.items || []);
+    await DB.Orders.setStatus(num, "confirmed");
+    return miss;
   }
   function waLink(phone, text) {
     let d = String(phone || "").replace(/\D/g, "");

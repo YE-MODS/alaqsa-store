@@ -18,9 +18,9 @@
       '<div class="statrow">' +
       '<div class="stat"><span>نقاطك</span><b>' + (full.points || 0) + "</b><small>كل " + Math.round(1 / (S.pointsRate || 0.1)) + " ج.م = نقطة</small></div>" +
       '<div class="stat"><span>طلباتك</span><b>' + orders.length + "</b><small>من أول طلب لحد دلوقتي</small></div>" +
-      '<div class="stat"><span>المفضلة</span><b>' + wishN + '</b><small><a href="wishlist.html">افتح المفضلة</a></small></div>' +
+      '<div class="stat"><span>المفضلة</span><b>' + wishN + '</b><small><a href="' + AQSA_BASE + 'wishlist/">افتح المفضلة</a></small></div>' +
       "</div>" +
-      '<div class="sec-head" style="margin-top:22px"><h2>طلباتي</h2><a class="link" href="track.html">تتبع طلب</a></div>' +
+      '<div class="sec-head" style="margin-top:22px"><h2>طلباتي</h2><a class="link" href="' + AQSA_BASE + 'track/">تتبع طلب</a></div>' +
       (orders.length ? '<div class="ordlist">' + orders.map(o =>
         '<div class="ordrow"><div class="oh"><b>' + UI.esc(o.num) + "</b>" + X.statusPill(o.status) + "</div>" +
         '<div class="od">' + (o.items || []).map(i => UI.esc(i.name) + " ×" + i.qty).join(" · ") + "</div>" +

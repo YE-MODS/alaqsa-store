@@ -106,7 +106,7 @@ window.X = (function () {
         t = setTimeout(() => Search.show(inp.value), 110);
       });
       inp.addEventListener("keydown", e => {
-        if (e.key === "Enter") { e.preventDefault(); const q = inp.value.trim(); if (q) location.href = "category.html?q=" + encodeURIComponent(q); }
+        if (e.key === "Enter") { e.preventDefault(); const q = inp.value.trim(); if (q) location.href = AQSA_BASE + "category/?q=" + encodeURIComponent(q); }
         if (e.key === "Escape") Search.close();
       });
       document.addEventListener("click", e => {
@@ -129,10 +129,10 @@ window.X = (function () {
         res.innerHTML = '<div class="sempty">مفيش نتايج لـ «' + esc(q) + '»</div>';
       } else {
         res.innerHTML = hits.map(p =>
-          '<a class="sitem" href="product.html?id=' + encodeURIComponent(p.id) + '">' +
+          '<a class="sitem" href="' + AQSA_BASE + 'product/?id=' + encodeURIComponent(p.id) + '">' +
           '<img src="' + esc(UI.thumb(UI.img(p))) + '" alt="" loading="lazy">' +
           '<span class="sn">' + esc(p.name) + '<small>' + money(p.price) + " " + AQSA.currency + "</small></span></a>").join("") +
-          '<a class="sall" href="category.html?q=' + encodeURIComponent(q) + '">شوف كل النتايج</a>';
+          '<a class="sall" href="' + AQSA_BASE + 'category/?q=' + encodeURIComponent(q) + '">شوف كل النتايج</a>';
       }
       res.hidden = false;
       if (inp) inp.setAttribute("aria-expanded", "true");
@@ -160,7 +160,14 @@ window.X = (function () {
   }
 
   /* ------------------------------ حالة الطلب ------------------------------ */
-  const OSTAT = { new: ["جديد", "st-new"], shipped: ["تم الشحن", "st-ship"], delivered: ["تم التسليم", "st-done"] };
+  const OSTAT = {
+    new: ["جديد", "st-new"],
+    wait_confirm: ["بانتظار تأكيد التحويل", "st-wait"],
+    confirmed: ["اتأكد التحويل", "st-ok"],
+    rejected: ["التحويل مرفوض", "st-bad"],
+    shipped: ["تم الشحن", "st-ship"],
+    delivered: ["تم التسليم", "st-done"]
+  };
   function statusPill(st) {
     const v = OSTAT[st] || OSTAT.new;
     return '<span class="stp ' + v[1] + '">' + v[0] + "</span>";
@@ -168,11 +175,11 @@ window.X = (function () {
 
   /* ------------------------------ مشاركة ------------------------------ */
   function shareWa(p) {
-    const url = location.origin + location.pathname.replace(/[^/]*$/, "") + "product.html?id=" + encodeURIComponent(p.id);
+    const url = new URL(AQSA_BASE + "product/?id=" + encodeURIComponent(p.id), location.href).href;
     return "https://wa.me/?text=" + encodeURIComponent(p.name + " – " + money(p.price) + " " + AQSA.currency + "\n" + url);
   }
   function shareFb(p) {
-    const url = location.origin + location.pathname.replace(/[^/]*$/, "") + "product.html?id=" + encodeURIComponent(p.id);
+    const url = new URL(AQSA_BASE + "product/?id=" + encodeURIComponent(p.id), location.href).href;
     return "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(url);
   }
 

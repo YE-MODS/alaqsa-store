@@ -8,10 +8,13 @@ window.UI = (function () {
   const qtyWord = n => (n >= 3 && n <= 10) ? "قطع" : "قطعة";
   const catOf = id => CATS.find(c => c.id === id) || { name: "منتجات", id: id, color: "#C09055" };
   const off = p => (p.old && p.old > p.price) ? Math.round((p.old - p.price) / p.old * 100) : 0;
+  const BASE = window.AQSA_BASE || "";
+  const abs = s => { s = String(s == null ? "" : s); return !s ? s : (/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/|\.\.?\/)/i.test(s) ? s : BASE + s); };
   const img = p => (p.imgs && p.imgs[0]) || "assets/img/pencilcase.jpg";
   const thumb = src => {
-    const m = /^assets\/img\/([^/]+\.jpe?g)$/i.exec(String(src || ""));
-    return m ? "assets/img/t/" + m[1] : src;
+    const s0 = String(src || "");
+    const m = /^(?:\.\.\/)*assets\/img\/([^/]+\.jpe?g)$/i.exec(s0);
+    return m ? BASE + "assets/img/t/" + m[1] : abs(s0);
   };
 
   const I = {
@@ -114,19 +117,45 @@ window.UI = (function () {
     return { sub, disc, couponOk, couponMsg, coupon: c, after, gov: g, freeOver, ship, free, total };
   }
 
+  const TF_LIST = [
+    ["vodafone", "فودافون كاش"],
+    ["etisalat", "اتصالات كاش"],
+    ["orange", "أورنج كاش"],
+    ["we", "WE كاش"],
+    ["instapay", "إنستاباي"]
+  ];
   function payMethods(S) {
     const p = (S && S.payments) || {};
     const list = [];
     if (p.cash) list.push({ id: "cash", label: "كاش عند الاستلام", sub: "تدفع للمندوب وقت التسليم", ok: true });
+    /* الدفع بالتحويل: الأرقام جاية من إعدادات الأدمن، والطريقة اللي ملهاش رقم بتظهر «مش متاح» */
+    const tf = p.transfer || {};
+    if (tf.on !== false) {
+      TF_LIST.forEach(function (row) {
+        const k = row[0], label = row[1], m = tf[k] || {};
+        if (m.on === false) return;
+        const num = String(m.num || "").trim();
+        list.push({
+          id: "tf_" + k, tf: k, label: label, num: num, acc: String(m.name || "").trim(),
+          sub: num ? (k === "instapay" ? "تحويل على " + num : "تحويل على المحفظة " + num) : "بيتظبط من لوحة الأدمن",
+          ok: !!num, badge: "مش متاح"
+        });
+      });
+    }
     if (p.wallet) list.push({ id: "wallet", label: "محفظة إلكترونية", sub: "فودافون كاش / إنستاباي", ok: !!p.paymob });
     if (p.card) list.push({ id: "card", label: "كارت (فيزا / ماستر)", sub: "دفع أونلاين آمن", ok: !!p.paymob });
     return list;
   }
+  /* الطريقة المختارة لو كانت تحويل ومتاحة */
+  function tfSelected(S) {
+    const m = payMethods(S).find(x => x.id === Cart.pay);
+    return (m && m.tf && m.ok) ? m : null;
+  }
 
   /* ------------------------------ الهيدر ------------------------------ */
   function logoHTML(S) {
-    return '<a class="logo" href="index.html" aria-label="' + esc(S.storeName) + '">' +
-      '<img class="lg-d" src="assets/logo/logo-1-header.png" alt="' + esc(S.storeName) + '" width="105" height="40" ' +
+    return '<a class="logo" href="' + HOME + '" aria-label="' + esc(S.storeName) + '">' +
+      '<img class="lg-d" src="' + BASE + 'assets/logo/logo-1-header.png" alt="' + esc(S.storeName) + '" width="105" height="40" ' +
       'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
       '<span class="wm" style="display:none"><span class="w">' + esc(S.storeName) + '</span>' +
       '<span class="r"><i></i><b></b></span></span></a>';
@@ -134,16 +163,16 @@ window.UI = (function () {
   function navHTML(active) {
     const on = k => (k === active ? " on" : "");
     return '<nav class="nav">' +
-      '<a class="' + on("home") + '" href="index.html">الرئيسية</a>' +
-      CATS.map(c => '<a class="' + on(c.id) + '" href="category.html?c=' + c.id + '">' + esc(c.name) + "</a>").join("") +
-      '<a class="' + on("all") + '" href="category.html">كل المنتجات</a></nav>';
+      '<a class="' + on("home") + '" href="' + HOME + '">الرئيسية</a>' +
+      CATS.map(c => '<a class="' + on(c.id) + '" href="' + AQSA_BASE + 'category/?c=' + c.id + '">' + esc(c.name) + "</a>").join("") +
+      '<a class="' + on("all") + '" href="' + AQSA_BASE + 'category/">كل المنتجات</a></nav>';
   }
   function catbarHTML(active) {
     const on = k => (k === active ? " on" : "");
     return '<div class="catbar">' +
-      '<a class="' + on("home") + '" href="index.html">الرئيسية</a>' +
-      CATS.map(c => '<a class="' + on(c.id) + '" href="category.html?c=' + c.id + '">' + esc(c.name) + "</a>").join("") +
-      '<a class="' + on("all") + '" href="category.html">كل المنتجات</a></div>';
+      '<a class="' + on("home") + '" href="' + HOME + '">الرئيسية</a>' +
+      CATS.map(c => '<a class="' + on(c.id) + '" href="' + AQSA_BASE + 'category/?c=' + c.id + '">' + esc(c.name) + "</a>").join("") +
+      '<a class="' + on("all") + '" href="' + AQSA_BASE + 'category/">كل المنتجات</a></div>';
   }
   function statusPill(S) {
     try {
@@ -162,8 +191,8 @@ window.UI = (function () {
       navHTML(active) +
       '<div class="hdr-act">' +
       '<button class="iconbtn only-m" id="srchBtn" aria-label="بحث">' + I.search + "</button>" +
-      '<a class="iconbtn" href="account.html" aria-label="حسابي">' + I.user + "</a>" +
-      '<a class="iconbtn" href="wishlist.html" aria-label="المفضلة">' + I.heart +
+      '<a class="iconbtn" href="' + AQSA_BASE + 'account/" aria-label="حسابي">' + I.user + "</a>" +
+      '<a class="iconbtn" href="' + AQSA_BASE + 'wishlist/" aria-label="المفضلة">' + I.heart +
       '<span class="badge" data-wish-n style="display:none">0</span></a>' +
       '<button class="iconbtn" id="themeBtn" data-theme-btn aria-label="الوضع الليلي">' + I.moon + "</button>" +
       '<button class="iconbtn" id="openCart" aria-label="السلة">' + I.cart + '<span class="badge" data-cart-n style="display:none">0</span></button>' +
@@ -173,14 +202,14 @@ window.UI = (function () {
 
   function footerHTML(S) {
     return '<footer><div class="wrap f-in">' +
-      '<div><div class="f-logo"><img src="assets/logo/logo-1-white.png" alt="' + esc(S.storeName) + '" width="300" height="137"></div>' +
+      '<div><div class="f-logo"><img src="' + BASE + 'assets/logo/logo-1-white.png" alt="' + esc(S.storeName) + '" width="300" height="137"></div>' +
       '<p class="muted" style="font-size:13px;margin-top:10px;max-width:34ch">' + esc(S.tagline) + "</p></div>" +
-      '<div><div class="f-t">الأقسام</div><ul>' + CATS.map(c => '<li><a href="category.html?c=' + c.id + '">' + esc(c.name) + "</a></li>").join("") + "</ul></div>" +
+      '<div><div class="f-t">الأقسام</div><ul>' + CATS.map(c => '<li><a href="' + AQSA_BASE + 'category/?c=' + c.id + '">' + esc(c.name) + "</a></li>").join("") + "</ul></div>" +
       '<div><div class="f-t">المتجر</div><ul>' +
-      '<li><a href="page.html?p=about">' + esc(S.pages.about.title) + "</a></li>" +
-      '<li><a href="page.html?p=returns">' + esc(S.pages.returns.title) + "</a></li>" +
-      '<li><a href="page.html?p=contact">' + esc(S.pages.contact.title) + "</a></li>" +
-      '<li><a href="track.html">تتبع طلبك</a></li><li><a href="account.html">حسابي</a></li></ul></div>' +
+      '<li><a href="' + AQSA_BASE + 'page/?p=about">' + esc(S.pages.about.title) + "</a></li>" +
+      '<li><a href="' + AQSA_BASE + 'page/?p=returns">' + esc(S.pages.returns.title) + "</a></li>" +
+      '<li><a href="' + AQSA_BASE + 'page/?p=contact">' + esc(S.pages.contact.title) + "</a></li>" +
+      '<li><a href="' + AQSA_BASE + 'track/">تتبع طلبك</a></li><li><a href="' + AQSA_BASE + 'account/">حسابي</a></li></ul></div>' +
       '<div><div class="f-t">كلمنا</div><ul>' +
       '<li><a href="' + waHref(S, "مرحبًا") + '" target="_blank" rel="noopener">واتساب: ' + esc(fmtPhone(S.whatsapp)) + "</a></li>" +
       "<li>" + esc(S.hours) + "</li><li>" + esc(S.delivery) + "</li></ul></div>" +
@@ -226,9 +255,9 @@ window.UI = (function () {
         const sel = Cart.pay === m.id && m.ok;
         return '<label class="payopt' + (m.ok ? "" : " dis") + '">' +
           '<input type="radio" name="paym" value="' + m.id + '"' + (sel ? " checked" : "") + (m.ok ? "" : " disabled") + ">" +
-          '<span class="pi">' + (m.id === "cash" ? I.cash : m.id === "wallet" ? I.wa : I.tag) + "</span>" +
+          '<span class="pi">' + (m.id === "cash" ? I.cash : m.tf ? (m.tf === "instapay" ? I.tag : I.cash) : m.id === "wallet" ? I.wa : I.tag) + "</span>" +
           '<span class="pt"><b>' + esc(m.label) + "</b><small>" + esc(m.sub) + "</small></span>" +
-          (m.ok ? "" : '<span class="soon">قريبًا</span>') + "</label>";
+          (m.ok ? "" : '<span class="soon">' + esc(m.badge || "قريبًا") + "</span>") + "</label>";
       }).join("");
     }
 
@@ -252,12 +281,115 @@ window.UI = (function () {
       '<div class="field"><label>العنوان بالتفصيل</label><input id="ckAddr" value="' + esc(ck.addr || "") + '" placeholder="الحي / الشارع / رقم العمارة"></div>' +
       "</div>" +
       '<div class="ck-sec"><div class="ck-t">كود الخصم</div>' + couponHTML + "</div>" +
-      '<div class="ck-sec"><div class="ck-t">طريقة الدفع</div>' + payHTML + "</div>";
+      '<div class="ck-sec"><div class="ck-t">طريقة الدفع</div>' + payHTML + "</div>" +
+      tfBoxHTML(S);
+  }
+
+  /* ---------------- الدفع بالتحويل ---------------- */
+  let TFIMG = null;   /* صورة التحويل بعد الضغط (dataURL) – مش بتتحفظ على الجهاز */
+  let TFKB = 0;
+
+  function compressImage(file, maxW) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//i.test(file.type || "")) { reject(new Error("الملف لازم يكون صورة")); return; }
+      const fr = new FileReader();
+      fr.onerror = function () { reject(new Error("مش قادرين نقرا الملف")); };
+      fr.onload = function () {
+        const im = new Image();
+        im.onerror = function () { reject(new Error("مش قادرين نقرا الصورة دي")); };
+        im.onload = function () {
+          const w0 = im.width || maxW, h0 = im.height || maxW;
+          const w = Math.min(maxW || 1200, w0);
+          const h = Math.max(1, Math.round(h0 * (w / w0)));
+          const cv = document.createElement("canvas");
+          cv.width = w; cv.height = h;
+          const cx = cv.getContext("2d");
+          cx.fillStyle = "#fff"; cx.fillRect(0, 0, w, h);
+          cx.drawImage(im, 0, 0, w, h);
+          let q = 0.72, out = cv.toDataURL("image/jpeg", q);
+          while (out.length > 700000 && q > 0.42) { q -= 0.1; out = cv.toDataURL("image/jpeg", q); }
+          resolve(out);
+        };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function tfBoxHTML(S) {
+    const m = tfSelected(S);
+    if (!m) return "";
+    const ck = Cart.checkout;
+    const t = totals(S);
+    const isIn = m.tf === "instapay";
+    return '<div class="ck-sec"><div class="ck-t">التحويل على ' + esc(m.label) + "</div>" +
+      '<div class="tfbox">' +
+        '<div class="tf-lbl">' + (isIn ? "عنوان إنستاباي" : "رقم المحفظة") + "</div>" +
+        '<div class="tf-num"><b dir="ltr">' + esc(m.num) + "</b>" +
+          '<button type="button" id="tfCopy">نسخ</button></div>' +
+        (m.acc ? '<div class="tf-name">باسم: ' + esc(m.acc) + "</div>" : "") +
+        '<ol class="tf-steps">' +
+          "<li>حوّل <b>" + money(t.total) + " " + CUR + "</b> على " + (isIn ? "عنوان إنستاباي" : "الرقم") + " اللي فوق.</li>" +
+          "<li>خد سكرين شوت لإيصال التحويل من التطبيق.</li>" +
+          "<li>ارفع الصورة هنا واكتب رقم العملية، وبعدها ابعت الطلب.</li>" +
+        "</ol>" +
+        '<div class="field"><label>صورة التحويل *</label>' +
+          '<label class="tfpick" for="tfImg" id="tfPick">اختار صورة التحويل</label>' +
+          '<input type="file" id="tfImg" accept="image/*" class="tfhide"></div>' +
+        '<div class="tf-prev" id="tfPrev">' + (TFIMG ?
+          '<img src="' + TFIMG + '" alt="صورة التحويل">' +
+          '<div class="sz">' + Math.round(TFKB / 1024) + " كيلوبايت – جاهزة للرفع</div>" +
+          '<button type="button" class="rmimg" id="tfRm">شيل الصورة</button>' : "") + "</div>" +
+        '<div class="field"><label>رقم العملية *</label><input id="tfTx" dir="ltr" inputmode="numeric" autocomplete="off" value="' + esc(ck.tfTx || "") + '" placeholder="الرقم اللي في رسالة التحويل"></div>' +
+        '<div class="field"><label>رقم المُحوِّل (اختياري)</label><input id="tfFrom" dir="ltr" inputmode="tel" autocomplete="off" value="' + esc(ck.tfFrom || "") + '" placeholder="الرقم اللي حوّلت منه"></div>' +
+      "</div></div>";
+  }
+
+  function tfWire(S, body) {
+    const cp = body.querySelector("#tfCopy");
+    if (cp) cp.onclick = function () {
+      const m = tfSelected(S); if (!m) return;
+      const done = () => toast("الرقم اتنسخ ✓");
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(m.num).then(done, () => toast("انسخه بإيدك: " + m.num));
+      else {
+        const ta = document.createElement("textarea");
+        ta.value = m.num; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); done(); } catch (e) { toast("انسخه بإيدك: " + m.num); }
+        document.body.removeChild(ta);
+      }
+    };
+    const fi = body.querySelector("#tfImg");
+    if (fi) fi.onchange = async function () {
+      const f = fi.files && fi.files[0];
+      if (!f) return;
+      toast("بنضغط الصورة…");
+      try {
+        const d = await compressImage(f, 1200);
+        TFIMG = d; TFKB = Math.round(d.length * 0.75);
+        const prev = body.querySelector("#tfPrev");
+        if (prev) prev.innerHTML = '<img src="' + TFIMG + '" alt="صورة التحويل">' +
+          '<div class="sz">' + Math.round(TFKB / 1024) + " كيلوبايت – جاهزة للرفع</div>" +
+          '<button type="button" class="rmimg" id="tfRm">شيل الصورة</button>';
+        const pk = body.querySelector("#tfPick");
+        if (pk) pk.textContent = "غيّر الصورة";
+        const rm = body.querySelector("#tfRm");
+        if (rm) rm.onclick = function () {
+          TFIMG = null; TFKB = 0; prev.innerHTML = ""; fi.value = "";
+          if (pk) pk.textContent = "اختار صورة التحويل";
+        };
+        toast("الصورة جاهزة ✓");
+      } catch (e) { toast(e.message || "مشكلة في الصورة"); }
+    };
+    ["tfTx", "tfFrom"].forEach(function (id) {
+      const el = body.querySelector("#" + id); if (!el) return;
+      el.addEventListener("input", function () { const p = {}; p[id] = el.value; Cart.saveCk(p); });
+    });
   }
 
   function footHTML(S) {
     const t = totals(S);
-    if (!Cart.items.length) return '<a class="btn block" href="category.html">اتفرج على المنتجات</a>';
+    if (!Cart.items.length) return '<a class="btn block" href="' + AQSA_BASE + 'category/">اتفرج على المنتجات</a>';
     const shipTxt = t.gov ? (t.free ? "مجاني" : money(t.ship) + " " + CUR) : "اختار المحافظة";
     const left = Math.max(0, t.freeOver - t.after);
     return (t.freeOver > 0 && !t.free && left > 0 ?
@@ -267,9 +399,12 @@ window.UI = (function () {
       (t.disc ? '<div class="sum disc"><span>خصم الكود</span><span>− ' + money(t.disc) + " " + CUR + "</span></div>" : "") +
       '<div class="sum"><span>التوصيل</span><span>' + shipTxt + "</span></div>" +
       '<div class="sum total"><span>المطلوب دفعه</span><span>' + money(t.total) + " " + CUR + "</span></div>" +
-      '<button class="btn wa block" id="sendOrder" style="margin-top:10px">' + I.wa + " ابعت الطلب على واتساب</button>" +
-      '<div style="font-size:11.5px;color:var(--muted);text-align:center;margin-top:6px">' +
-      (S.payments.paymob ? "الدفع الأونلاين متاح" : "الدفع عند الاستلام – هنأكد الطلب على واتساب") + "</div>";
+      (tfSelected(S)
+        ? '<button class="btn block" id="sendOrder" style="margin-top:10px">ارفع التحويل وابعت الطلب</button>' +
+          '<div style="font-size:11.5px;color:var(--muted);text-align:center;margin-top:6px">هنراجع التحويل ونأكد الطلب، وبعدها بنشحن.</div>'
+        : '<button class="btn wa block" id="sendOrder" style="margin-top:10px">' + I.wa + " ابعت الطلب على واتساب</button>" +
+          '<div style="font-size:11.5px;color:var(--muted);text-align:center;margin-top:6px">' +
+          (S.payments.paymob ? "الدفع الأونلاين متاح" : "الدفع عند الاستلام – هنأكد الطلب على واتساب") + "</div>");
   }
 
   function renderCart() {
@@ -306,8 +441,10 @@ window.UI = (function () {
     const rm = body.querySelector("#rmCoupon");
     if (rm) rm.addEventListener("click", () => { Cart.saveCk({ coupon: null }); toast("الكود اتشال"); renderCart(); });
     body.querySelectorAll('input[name="paym"]').forEach(r => r.addEventListener("change", () => {
-      Cart.saveCk({ pay: r.value }); document.getElementById("cartFoot").innerHTML = footHTML(S);
+      Cart.saveCk({ pay: r.value });
+      renderCart();
     }));
+    tfWire(S, body);
     const send = document.getElementById("sendOrder");
     if (send) send.addEventListener("click", () => sendOrder());
   }
@@ -339,6 +476,12 @@ window.UI = (function () {
     out += "\nالمطلوب دفعه: " + money(t.total) + " " + CUR;
     const pm = payMethods(S).find(m => m.id === Cart.pay);
     out += "\nطريقة الدفع: " + (pm ? pm.label : "كاش عند الاستلام");
+    if (pm && pm.tf) {
+      out += " (تحويل – بانتظار التأكيد)";
+      if (ck.tfTx) out += "\nرقم عملية التحويل: " + ck.tfTx;
+      if (ck.tfFrom) out += "\nالمحوّل من: " + ck.tfFrom;
+      out += "\nصورة التحويل اترفعت على الموقع.";
+    }
     out += "\n\nالاسم: " + (ck.name || "") + "\nالموبايل: " + (ck.phone || "") +
       (ck.gov ? "\nالمحافظة: " + ck.gov : "") + (ck.addr ? "\nالعنوان: " + ck.addr : "");
     return out;
@@ -353,26 +496,63 @@ window.UI = (function () {
     if (!ck.gov) { toast("اختار المحافظة عشان نحسب التوصيل"); return; }
     if (!ck.addr || ck.addr.trim().length < 6) { toast("اكتب العنوان بالتفصيل"); return; }
 
+    const tfm = tfSelected(S);
+    if (tfm) {
+      if (!TFIMG) { toast("ارفع صورة التحويل الأول"); return; }
+      if (String(ck.tfTx || "").trim().length < 3) { toast("اكتب رقم العملية اللي في رسالة التحويل"); return; }
+    }
+
     const t = totals(S);
     const num = DB.newOrderNum();
     const user = (DB.Users && DB.Users.current) ? DB.Users.current() : null;
     const pts = Math.round(t.total * (S.pointsRate || 0));
+
+    /* بنفتح تاب واتساب بدري (قبل أي انتظار) عشان المتصفح ميعتبرهوش بوب-أب */
+    const waWin = window.open("", "_blank");
+    const killWa = () => { try { if (waWin) waWin.close(); } catch (e) {} };
+
+    let transfer = null;
+    if (tfm) {
+      try {
+        const trId = await DB.Transfers.add({
+          order: num, method: tfm.tf,
+          tx: String(ck.tfTx || "").trim(), from: String(ck.tfFrom || "").trim(), data: TFIMG
+        });
+        transfer = {
+          method: tfm.tf, label: tfm.label, num: tfm.num,
+          tx: String(ck.tfTx || "").trim(), from: String(ck.tfFrom || "").trim(), img: trId
+        };
+      } catch (e) {
+        killWa();
+        toast("مش قادرين نرفع صورة التحويل – جرب تاني أو ابعتلنا على واتساب");
+        return;
+      }
+    }
+
     const order = {
       num: num, name: ck.name.trim(), phone: ck.phone.trim(), gov: ck.gov, addr: ck.addr.trim(),
       pay: Cart.pay, email: user ? user.email : "",
       items: Cart.items.map(i => ({ id: i.id, name: i.name, qty: i.qty, price: i.price, opt: i.optText || "" })),
       subtotal: t.sub, discount: t.disc, shipping: t.ship || 0, total: t.total,
-      coupon: (t.couponOk && t.coupon) ? t.coupon.code : "", points: (user && pts) ? pts : 0
+      coupon: (t.couponOk && t.coupon) ? t.coupon.code : "", points: (user && pts) ? pts : 0,
+      status: transfer ? "wait_confirm" : "new",
+      transfer: transfer || undefined
     };
 
-    try { await DB.Orders.create(order); } catch (e) { console.warn(e); }
+    let saved = true;
+    try { await DB.Orders.create(order); } catch (e) { saved = false; console.warn(e); }
     if (user && pts) { try { await DB.Users.addPoints(user.email, pts); } catch (e) {} }
 
-    window.open(waHref(S, orderText(S, num)), "_blank");
+    const link = waHref(S, orderText(S, num));
+    if (waWin) waWin.location.href = link; else window.open(link, "_blank");
     try { if (window.X) X.markOrdered(); } catch (e) {}
     if (t.couponOk && t.coupon) { DB.bumpCoupon(t.coupon.code).catch(() => {}); Cart.saveCk({ coupon: null }); }
+    TFIMG = null; TFKB = 0;
+    Cart.saveCk({ tfTx: "", tfFrom: "" });
     Cart.clear();
-    toast("طلبك رقم " + num + " – كمّل الإرسال على واتساب");
+    if (transfer) toast("طلبك رقم " + num + " – مستني تأكيد التحويل، وبعدها بنشحن");
+    else toast("طلبك رقم " + num + " – كمّل الإرسال على واتساب");
+    if (!saved && transfer) setTimeout(() => toast("التحويل اترفع بس الطلب مااتسجلش – ابعتلنا على واتساب"), 3000);
     if (user && pts) setTimeout(() => toast("كسبت " + pts + " نقطة على الطلب ده"), 3200);
   }
 
@@ -402,12 +582,12 @@ window.UI = (function () {
   function card(p) {
     const o = off(p), out = !(p.stock > 0);
     return '<article class="pcard' + (out ? " is-out" : "") + '">' +
-      '<a class="ph" href="product.html?id=' + encodeURIComponent(p.id) + '">' +
+      '<a class="ph" href="' + AQSA_BASE + 'product/?id=' + encodeURIComponent(p.id) + '">' +
       '<img src="' + esc(thumb(img(p))) + '" alt="' + esc(p.name) + '" loading="lazy" decoding="async" width="600" height="600">' +
       (o ? '<span class="off">-' + o + "%</span>" : "") +
       (out ? '<span class="oos"><span>خلص</span></span>' : "") + "</a>" +
       '<button class="wish" data-wish="' + esc(p.id) + '" aria-label="أضف للمفضلة" aria-pressed="false">' + I.heart + "</button>" +
-      '<div class="bd"><a class="nm" href="product.html?id=' + encodeURIComponent(p.id) + '">' + esc(p.name) + "</a>" +
+      '<div class="bd"><a class="nm" href="' + AQSA_BASE + 'product/?id=' + encodeURIComponent(p.id) + '">' + esc(p.name) + "</a>" +
       '<div class="pr">' + priceHTML(p.price) + (o ? '<span class="old">' + money(p.old) + "</span>" : "") + "</div>" +
       (out ? '<button class="addbtn" disabled>خلص من المخزون</button>'
            : '<button class="addbtn" data-add="' + p.id + '">أضف للسلة</button>') +
@@ -475,6 +655,6 @@ window.UI = (function () {
     });
   }
 
-  return { esc, money, priceHTML, qtyWord, catOf, off, img, thumb, card, boot, toast, waHref, normWa, fmtPhone,
+  return { esc, money, priceHTML, qtyWord, catOf, off, img, thumb, abs, card, boot, toast, waHref, normWa, fmtPhone,
            Cart, I, renderCart, openCart, closeCart, orderText, totals, payMethods };
 })();

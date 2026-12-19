@@ -17,9 +17,9 @@ window.AQSA_DEMO = {
     heroTitle: "كل اللي المدرسة والبيت محتاجينه",
     heroSub: "أقلام وشنط وألعاب ومكياج – اختار، ضيف للسلة، وابعت الطلب على واتساب.",
     branches: [
-      { name: "فرع وسط البلد", addr: "شارع الجمهورية، وسط البلد", phone: "0100 000 0001", hours: "10 ص – 11 م" },
-      { name: "فرع مدينة نصر", addr: "شارع عباس العقاد، مدينة نصر", phone: "0100 000 0002", hours: "10 ص – 11 م" },
-      { name: "فرع المعادي", addr: "شارع 9، المعادي", phone: "0100 000 0003", hours: "11 ص – 12 م" }
+      { name: "فرع وسط البلد", phone: "0100 000 0001", hours: "10 ص – 11 م" },
+      { name: "فرع مدينة نصر", phone: "0100 000 0002", hours: "10 ص – 11 م" },
+      { name: "فرع المعادي", phone: "0100 000 0003", hours: "11 ص – 12 م" }
     ],
 
     shipping: {
@@ -55,7 +55,18 @@ window.AQSA_DEMO = {
       ]
     },
 
-    payments: { cash: true, wallet: true, card: true, paymob: false },
+    payments: {
+      cash: true, wallet: true, card: true, paymob: false,
+      /* الدفع بالتحويل اليدوي – الأرقام بتتحط من لوحة الأدمن، مفيش أرقام ثابتة في الكود */
+      transfer: {
+        on: true,
+        vodafone: { on: true, num: "", name: "" },
+        etisalat: { on: true, num: "", name: "" },
+        orange:   { on: true, num: "", name: "" },
+        we:       { on: true, num: "", name: "" },
+        instapay: { on: true, num: "", name: "" }
+      }
+    },
 
     pages: {
       about: {
