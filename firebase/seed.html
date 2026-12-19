@@ -3,65 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex">
-<title>استيراد البيانات التجريبية | الأقصى</title>
-<link rel="stylesheet" href="../css/app.css">
+<title>استيراد البيانات</title>
+<meta name="robots" content="noindex,follow">
+<link rel="canonical" href="../seed/">
+<script>location.replace("../seed/" + location.search + location.hash);</script>
+<noscript><meta http-equiv="refresh" content="0;url=../seed/"></noscript>
 </head>
-<body style="background:#F4F1EA">
-<main class="wrap" style="max-width:720px;padding:28px 16px 60px">
-  <h1 style="font-size:22px;margin:0 0 6px">استيراد البيانات التجريبية لفايربيز</h1>
-  <p class="hint" style="margin:0 0 18px">الصفحة دي بتكتب المنتجات وجدول المحافظات والكوبونات والصفحات في Firestore مرة واحدة. بتشتغل بصلاحية الأدمن، وبعد ما تخلص اقفلها أو ارفعها من غيرها.</p>
-
-  <div class="card" id="loginBox" style="padding:16px">
-    <div class="field"><label>إيميل الأدمن</label><input id="em" type="email" dir="ltr" autocomplete="username"></div>
-    <div class="field"><label>الباسورد</label><input id="pw" type="password" dir="ltr" autocomplete="current-password"></div>
-    <button class="btn block" id="go" style="margin-top:10px">دخول</button>
-    <div class="err" id="err" style="display:none"></div>
-  </div>
-
-  <div class="card" id="impBox" style="padding:16px;display:none">
-    <p class="hint" id="who" style="margin:0 0 12px"></p>
-    <button class="btn block" id="run">ابدأ الاستيراد</button>
-    <pre id="log" dir="ltr" style="text-align:left;font-size:12.5px;line-height:1.8;background:#1E242B;color:#D7DEE6;border-radius:12px;padding:12px;margin:14px 0 0;white-space:pre-wrap;max-height:320px;overflow:auto"></pre>
-  </div>
-
-  <p class="hint" style="margin-top:18px">بعد الاستيراد: افتح <a href="../index.html">الصفحة الرئيسية</a> أو <a href="../admin.html">لوحة الإدارة</a>.</p>
-</main>
-<script src="../js/config.js"></script>
-<script src="../js/demo.js"></script>
-<script src="../js/data.js"></script>
-<script>
-(function () {
-  const $ = id => document.getElementById(id);
-  const logEl = $("log");
-  const say = m => { logEl.textContent += m + "\n"; logEl.scrollTop = logEl.scrollHeight; };
-  const errBox = $("err");
-  function err(m) { errBox.textContent = m; errBox.style.display = "block"; }
-
-  if (!DB.live) {
-    $("loginBox").innerHTML = '<p class="hint" style="margin:0">الموقع لسه على الوضع التجريبي – املا بيانات فايربيز في <b dir="ltr">js/config.js</b> الأول.</p>';
-    return;
-  }
-  if (DB.user()) { $("loginBox").style.display = "none"; $("impBox").style.display = "block"; $("who").textContent = "داخل كـ " + DB.user().email; }
-
-  $("go").onclick = async () => {
-    errBox.style.display = "none";
-    const b = $("go"); b.disabled = true; b.textContent = "بيدخل…";
-    try {
-      await DB.signIn($("em").value.trim(), $("pw").value);
-      $("loginBox").style.display = "none"; $("impBox").style.display = "block";
-      $("who").textContent = "داخل كـ " + DB.user().email;
-    } catch (e) { b.disabled = false; b.textContent = "دخول"; err(e.message); }
-  };
-
-  $("run").onclick = async () => {
-    const b = $("run"); b.disabled = true; b.textContent = "بيستورد…";
-    logEl.textContent = "";
-    try { await DB.seedAll(say); say(""); say("تمام. اقفل الصفحة دي."); }
-    catch (e) { say("وقف: " + e.message); }
-    b.disabled = false; b.textContent = "استورد تاني (هيكتب فوق اللي موجود)";
-  };
-})();
-</script>
+<body style="font-family:system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;background:#F4F1EA;color:#14171C;padding:48px 20px;text-align:center">
+<p style="font-size:15px">الصفحة دي بقت على لينك نضيف.</p>
+<p><a href="../seed/" style="color:#0E7C6B;font-weight:700">اضغط هنا لو مش اتنقلت لوحدك</a></p>
 </body>
 </html>
