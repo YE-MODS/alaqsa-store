@@ -1,1 +1,36 @@
-
+<!doctype html>
+<html lang="ar" dir="rtl" data-depth="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المفضلة</title>
+<meta name="theme-color" content="#14171C">
+<link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/tajawal-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body>
+<div id="app-header"></div>
+<main>
+  <div class="wrap">
+    <div class="page-head">
+      <div class="crumb"><a href="../">الرئيسية</a><span>/</span><span>المفضلة</span></div>
+      <h1>المفضلة</h1>
+      <p class="muted" style="font-size:13.5px" id="wishSub">المنتجات اللي عجبتك ومحفوظة على الجهاز ده.</p>
+    </div>
+    <div class="grid" id="wishGrid"></div>
+    <div id="wishEmpty" class="empty" style="display:none">
+      <span class="em">♡</span>لسه مفيش حاجة في المفضلة.<br>
+      <a class="btn sm" style="margin-top:12px" href="../category/">اتفرج على المنتجات</a>
+    </div>
+  </div>
+</main>
+<div id="app-footer"></div>
+<script src="../js/config.js"></script>
+<script src="../js/demo.js"></script>
+<script src="../js/data.js"></script>
+<script src="../js/ui.js"></script>
+<script src="../js/extra.js"></script>
+<script src="../js/page-wishlist.js"></script>
+</body>
+</html>
