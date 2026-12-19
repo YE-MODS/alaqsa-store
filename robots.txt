@@ -1,3 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /admin
 Disallow: /admin.html
+Disallow: /seed
+Disallow: /seed/
+Disallow: /firebase/

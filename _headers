@@ -9,3 +9,11 @@
 
 /*.html
   Cache-Control: public, max-age=0, must-revalidate
+
+/admin/*
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=0, must-revalidate
+
+/seed/*
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=0, must-revalidate

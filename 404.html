@@ -3,20 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>الصفحة مش موجودة</title>
+<meta name="robots" content="noindex">
+<title>الصفحة مش موجودة | الأقصى</title>
 <link rel="icon" href="assets/logo/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css">
+<style>
+  /* الصفحة دي بتتفتح على أي لينك غلط، فأي مسار فيها بيتحسب من مكان اللينك
+     نفسه – عشان كده كل حاجة جواها inline ومش بتعتمد على ملفات تانية. */
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+    background:#F4F1EA;color:#14171C;padding:32px 20px;text-align:center;
+    font-family:"Tajawal","Segoe UI",Tahoma,system-ui,-apple-system,sans-serif}
+  .box{max-width:420px}
+  .em{font-size:46px;line-height:1}
+  h1{font-size:22px;margin:14px 0 8px;font-weight:800}
+  p{font-size:14px;line-height:1.8;color:#6B7078;margin:0}
+  .btn{display:inline-block;margin-top:20px;background:#14171C;color:#fff;text-decoration:none;
+    font-weight:700;font-size:15px;padding:13px 26px;border-radius:12px}
+  .btn.alt{background:transparent;color:#0E7C6B;border:1.5px solid #D9D3C6;margin-inline-start:8px}
+</style>
 </head>
 <body>
-<div id="app-header"></div>
-<main><div class="wrap"><div class="empty" style="padding:70px 16px">
-<span class="em">🧭</span><h1 style="font-size:22px;margin-bottom:8px">الصفحة دي مش موجودة</h1>
-<p class="muted" style="font-size:14px">يمكن اللينك قديم أو مكتوب غلط.</p>
-<a class="btn" style="margin-top:16px" href="index.html">ارجع للرئيسية</a>
-</div></div></main>
-<div id="app-footer"></div>
-<script src="js/config.js"></script><script src="js/demo.js"></script>
-<script src="js/data.js"></script><script src="js/ui.js"></script>
-<script>(async function(){const S=await DB.getSettings();UI.boot(S,"");})();</script>
+<div class="box">
+  <div class="em"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#C09055" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1z"/></svg></div>
+  <h1>الصفحة دي مش موجودة</h1>
+  <p>يمكن اللينك قديم أو مكتوب غلط. ارجع للرئيسية وكمّل من هناك.</p>
+  <a class="btn" id="homeBtn" href="./">الرئيسية</a>
+  <a class="btn alt" id="shopBtn" href="./">شوف المنتجات</a>
+</div>
+<script>
+/* بنطلّع جذر الموقع بالبحث لفوق لحد أول مجلد فيه index.html
+   (يشتغل على ye-mods.github.io/alaqsa-store/ وعلى دومين مدفوع زي ما هو). */
+(async function () {
+  var btn = document.getElementById("homeBtn"), shop = document.getElementById("shopBtn");
+  var parts = location.pathname.split("/").filter(Boolean), cands = [""], acc = "";
+  for (var i = 0; i < parts.length; i++) { acc += "/" + parts[i]; cands.push(acc); }
+  cands.reverse();
+  for (var j = 0; j < cands.length; j++) {
+    var root = cands[j] + "/";
+    try {
+      var r = await fetch(root + "index.html", { method: "HEAD", cache: "no-store" });
+      if (r.ok) { btn.href = root; shop.href = root + "category/"; return; }
+    } catch (e) {}
+  }
+})();
+</script>
 </body>
 </html>
