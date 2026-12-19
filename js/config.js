@@ -22,7 +22,7 @@ window.AQSA = {
   // رابط الـCloudflare Worker اللي بيحفظ مفاتيح بايموب (worker/worker.js).
   // سيبه فاضي لحد ما تنشره، وبعدها حط الرابط هنا (من غير / في الآخر).
   paymob: {
-    workerUrl: ""
+    workerUrl: "https://alaqsa-store.youssef3brahim.workers.dev"
   },
 
   currency: "ج.م",
