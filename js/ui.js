@@ -61,7 +61,10 @@ window.UI = (function () {
     save() { localStorage.setItem("aqsa_cart_v1", JSON.stringify(this.items)); this.badge(); try { if (window.UI) UI.renderCart(); } catch (e) {} },
     saveCk(patch) { this.checkout = Object.assign(ckRead(), patch); ckWrite(this.checkout); },
     get gov() { return this.checkout.gov || ""; },
-    get pay() { return this.checkout.pay || "cash"; },
+    get pay() {
+      const p = this.checkout.pay || "cash";
+      return (p === "transfer" || p.indexOf("tf_") === 0) ? "cash" : p;   /* توافق مع سلة قديمة */
+    },
     get coupon() { return this.checkout.coupon || null; },
     find(key) { return this.items.find(i => i.key === key); },
     add(p, qty, sel) {
@@ -117,39 +120,48 @@ window.UI = (function () {
     return { sub, disc, couponOk, couponMsg, coupon: c, after, gov: g, freeOver, ship, free, total };
   }
 
-  const TF_LIST = [
-    ["vodafone", "فودافون كاش"],
-    ["etisalat", "اتصالات كاش"],
-    ["orange", "أورنج كاش"],
-    ["we", "WE كاش"],
-    ["instapay", "إنستاباي"]
+  const TF_WALLETS = [
+    ["vodafone", "فودافون كاش", "assets/pay/vodafone.svg"],
+    ["etisalat", "اتصالات كاش", "assets/pay/etisalat.svg"],
+    ["orange", "أورنج كاش", "assets/pay/orange.svg"],
+    ["we", "WE كاش", "assets/pay/we.svg"]
   ];
+  const IP_KEY = "instapay";
+
+  function tfCfg(S) { return ((S && S.payments) || {}).transfer || {}; }
+  function walletOf(cfg, key, label, logo) {
+    const m = cfg[key] || {};
+    if (m.on === false) return null;
+    const num = String(m.num || "").trim();
+    if (!num) return null;   /* من غير رقم مبيظهرش للعميل */
+    return { key: key, label: label, num: num, acc: String(m.name || "").trim(), logo: logo };
+  }
+  /* المحافظ الأربعة في فورم واحد */
+  function tfWallets(S) {
+    const cfg = tfCfg(S);
+    if (cfg.on === false) return [];
+    return TF_WALLETS.map(w => walletOf(cfg, w[0], w[1], w[2])).filter(Boolean);
+  }
+  /* إنستاباي فورم لوحده */
+  function ipWallet(S) {
+    const cfg = tfCfg(S);
+    if (cfg.on === false) return null;
+    return walletOf(cfg, IP_KEY, "إنستاباي", "assets/pay/instapay.png");
+  }
   function payMethods(S) {
     const p = (S && S.payments) || {};
     const list = [];
     if (p.cash) list.push({ id: "cash", label: "كاش عند الاستلام", sub: "تدفع للمندوب وقت التسليم", ok: true });
-    /* الدفع بالتحويل: الأرقام جاية من إعدادات الأدمن، والطريقة اللي ملهاش رقم بتظهر «مش متاح» */
-    const tf = p.transfer || {};
-    if (tf.on !== false) {
-      TF_LIST.forEach(function (row) {
-        const k = row[0], label = row[1], m = tf[k] || {};
-        if (m.on === false) return;
-        const num = String(m.num || "").trim();
-        list.push({
-          id: "tf_" + k, tf: k, label: label, num: num, acc: String(m.name || "").trim(),
-          sub: num ? (k === "instapay" ? "تحويل على " + num : "تحويل على المحفظة " + num) : "بيتظبط من لوحة الأدمن",
-          ok: !!num, badge: "مش متاح"
-        });
-      });
-    }
-    if (p.wallet) list.push({ id: "wallet", label: "محفظة إلكترونية", sub: "فودافون كاش / إنستاباي", ok: !!p.paymob });
-    if (p.card) list.push({ id: "card", label: "كارت (فيزا / ماستر)", sub: "دفع أونلاين آمن", ok: !!p.paymob });
+    if (p.wallet && p.paymob) list.push({ id: "wallet", label: "محفظة إلكترونية", sub: "فودافون كاش / إنستاباي", ok: true });
+    if (p.card) list.push({ id: "card", label: "كارت (فيزا / ماستر)", sub: "دفع أونلاين آمن", ok: !!p.paymob, badge: "قريبًا" });
     return list;
   }
-  /* الطريقة المختارة لو كانت تحويل ومتاحة */
+  /* المحفظة اللي العميل دوس عليها (أول واحدة لو مفيش اختيار) */
   function tfSelected(S) {
-    const m = payMethods(S).find(x => x.id === Cart.pay);
-    return (m && m.tf && m.ok) ? m : null;
+    const ws = tfWallets(S);
+    if (!ws.length) return null;
+    const k = String(Cart.checkout.tfMethod || "");
+    return ws.find(w => w.key === k) || ws[0];
   }
 
   /* ------------------------------ الهيدر ------------------------------ */
@@ -282,12 +294,14 @@ window.UI = (function () {
       "</div>" +
       '<div class="ck-sec"><div class="ck-t">كود الخصم</div>' + couponHTML + "</div>" +
       '<div class="ck-sec"><div class="ck-t">طريقة الدفع</div>' + payHTML + "</div>" +
-      tfBoxHTML(S);
+      walletFormHTML(S) + instaFormHTML(S);
   }
 
   /* ---------------- الدفع بالتحويل ---------------- */
-  let TFIMG = null;   /* صورة التحويل بعد الضغط (dataURL) – مش بتتحفظ على الجهاز */
-  let TFKB = 0;
+  /* صور التحويل بعد الضغط (dataURL) – مش بتتحفظ على الجهاز. tf للمحافظ و ip لإنستاباي */
+  const TIMG = { tf: null, ip: null };
+  const TKB = { tf: 0, ip: 0 };
+  let LASTPAY = null;   /* تفاصيل التحويل للطلب اللي بيتبعت دلوقتي (لرسالة واتساب) */
 
   function compressImage(file, maxW) {
     return new Promise(function (resolve, reject) {
@@ -316,75 +330,119 @@ window.UI = (function () {
     });
   }
 
-  function tfBoxHTML(S) {
-    const m = tfSelected(S);
-    if (!m) return "";
-    const ck = Cart.checkout;
+  function tfFieldsHTML(prefix, ck) {
+    const img = TIMG[prefix], kb = TKB[prefix];
+    return '<div class="field"><label>صورة التحويل *</label>' +
+        '<label class="tfpick" for="' + prefix + 'Img" id="' + prefix + 'Pick">اختار صورة التحويل</label>' +
+        '<input type="file" id="' + prefix + 'Img" accept="image/*" class="tfhide"></div>' +
+      '<div class="tf-prev" id="' + prefix + 'Prev">' + (img ?
+        '<img src="' + img + '" alt="صورة التحويل">' +
+        '<div class="sz">' + Math.round(kb / 1024) + " كيلوبايت – جاهزة للرفع</div>" +
+        '<button type="button" class="rmimg" id="' + prefix + 'Rm">شيل الصورة</button>' : "") + "</div>" +
+      '<div class="field"><label>رقم العملية *</label><input id="' + prefix + 'Tx" dir="ltr" inputmode="numeric" autocomplete="off" value="' + esc(ck[prefix + "Tx"] || "") + '" placeholder="الرقم اللي في رسالة التحويل"></div>' +
+      '<div class="field"><label>رقم المُحوِّل (اختياري)</label><input id="' + prefix + 'From" dir="ltr" inputmode="tel" autocomplete="off" value="' + esc(ck[prefix + "From"] || "") + '" placeholder="الرقم اللي حوّلت منه"></div>';
+  }
+
+  function walletRowHTML(w, on) {
+    return '<div class="tfw' + (on ? " on" : "") + '" data-tfw="' + w.key + '">' +
+      '<span class="tflogo"><img src="' + BASE + w.logo + '" alt="' + esc(w.label) + '" loading="lazy"></span>' +
+      '<span class="tfn"><b>' + esc(w.label) + "</b>" + (w.acc ? "<small>" + esc(w.acc) + "</small>" : "") + "</span>" +
+      '<span class="tfm"><b dir="ltr">' + esc(w.num) + "</b>" +
+        '<button type="button" class="tfc" data-copy="' + esc(w.num) + '">نسخ</button></span>' +
+      "</div>";
+  }
+
+  /* فورم واحد للمحافظ الأربعة */
+  function walletFormHTML(S) {
+    const ws = tfWallets(S);
+    if (!ws.length) return "";
+    const sel = tfSelected(S);
     const t = totals(S);
-    const isIn = m.tf === "instapay";
-    return '<div class="ck-sec"><div class="ck-t">التحويل على ' + esc(m.label) + "</div>" +
+    return '<div class="ck-sec"><div class="ck-t">تحويل على محفظة</div>' +
       '<div class="tfbox">' +
-        '<div class="tf-lbl">' + (isIn ? "عنوان إنستاباي" : "رقم المحفظة") + "</div>" +
-        '<div class="tf-num"><b dir="ltr">' + esc(m.num) + "</b>" +
-          '<button type="button" id="tfCopy">نسخ</button></div>' +
-        (m.acc ? '<div class="tf-name">باسم: ' + esc(m.acc) + "</div>" : "") +
-        '<ol class="tf-steps">' +
-          "<li>حوّل <b>" + money(t.total) + " " + CUR + "</b> على " + (isIn ? "عنوان إنستاباي" : "الرقم") + " اللي فوق.</li>" +
-          "<li>خد سكرين شوت لإيصال التحويل من التطبيق.</li>" +
-          "<li>ارفع الصورة هنا واكتب رقم العملية، وبعدها ابعت الطلب.</li>" +
-        "</ol>" +
-        '<div class="field"><label>صورة التحويل *</label>' +
-          '<label class="tfpick" for="tfImg" id="tfPick">اختار صورة التحويل</label>' +
-          '<input type="file" id="tfImg" accept="image/*" class="tfhide"></div>' +
-        '<div class="tf-prev" id="tfPrev">' + (TFIMG ?
-          '<img src="' + TFIMG + '" alt="صورة التحويل">' +
-          '<div class="sz">' + Math.round(TFKB / 1024) + " كيلوبايت – جاهزة للرفع</div>" +
-          '<button type="button" class="rmimg" id="tfRm">شيل الصورة</button>' : "") + "</div>" +
-        '<div class="field"><label>رقم العملية *</label><input id="tfTx" dir="ltr" inputmode="numeric" autocomplete="off" value="' + esc(ck.tfTx || "") + '" placeholder="الرقم اللي في رسالة التحويل"></div>' +
-        '<div class="field"><label>رقم المُحوِّل (اختياري)</label><input id="tfFrom" dir="ltr" inputmode="tel" autocomplete="off" value="' + esc(ck.tfFrom || "") + '" placeholder="الرقم اللي حوّلت منه"></div>' +
+        '<div class="tf-h">حوّل <b>' + money(t.total) + " " + CUR + "</b> على المحفظة اللي هتحوّل عليها، وبعدها ارفع صورة التحويل تحت.</div>" +
+        '<div class="tfwallets">' + ws.map(w => walletRowHTML(w, sel && w.key === sel.key)).join("") + "</div>" +
+        '<div class="tf-note">دوس على المحفظة اللي حوّلت عليها عشان نعرف نراجع التحويل.</div>' +
+        tfFieldsHTML("tf", Cart.checkout) +
+        '<button class="btn block tf-go" id="payWallet">ارفع التحويل وابعت الطلب</button>' +
       "</div></div>";
   }
 
-  function tfWire(S, body) {
-    const cp = body.querySelector("#tfCopy");
-    if (cp) cp.onclick = function () {
-      const m = tfSelected(S); if (!m) return;
-      const done = () => toast("الرقم اتنسخ ✓");
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(m.num).then(done, () => toast("انسخه بإيدك: " + m.num));
-      else {
-        const ta = document.createElement("textarea");
-        ta.value = m.num; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
-        document.body.appendChild(ta); ta.select();
-        try { document.execCommand("copy"); done(); } catch (e) { toast("انسخه بإيدك: " + m.num); }
-        document.body.removeChild(ta);
-      }
-    };
-    const fi = body.querySelector("#tfImg");
-    if (fi) fi.onchange = async function () {
+  /* فورم إنستاباي لوحده */
+  function instaFormHTML(S) {
+    const w = ipWallet(S);
+    if (!w) return "";
+    const t = totals(S);
+    return '<div class="ck-sec"><div class="ck-t">إنستاباي</div>' +
+      '<div class="tfbox">' +
+        walletRowHTML(w, true).replace(' data-tfw="instapay"', "") +
+        '<div class="tf-h" style="margin-top:10px">حوّل <b>' + money(t.total) + " " + CUR + "</b> على عنوان إنستاباي اللي فوق، وبعدها ارفع صورة التحويل.</div>" +
+        tfFieldsHTML("ip", Cart.checkout) +
+        '<button class="btn block tf-go" id="payInsta">ارفع التحويل وابعت الطلب</button>' +
+      "</div></div>";
+  }
+
+  function copyNum(num) {
+    const done = () => toast("الرقم اتنسخ ✓");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(num).then(done, () => toast("انسخه بإيدك: " + num));
+      return;
+    }
+    const ta = document.createElement("textarea");
+    ta.value = num; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) { toast("انسخه بإيدك: " + num); }
+    document.body.removeChild(ta);
+  }
+
+  function wirePick(body, prefix) {
+    const fi = body.querySelector("#" + prefix + "Img");
+    if (!fi) return;
+    fi.onchange = async function () {
       const f = fi.files && fi.files[0];
       if (!f) return;
       toast("بنضغط الصورة…");
       try {
         const d = await compressImage(f, 1200);
-        TFIMG = d; TFKB = Math.round(d.length * 0.75);
-        const prev = body.querySelector("#tfPrev");
-        if (prev) prev.innerHTML = '<img src="' + TFIMG + '" alt="صورة التحويل">' +
-          '<div class="sz">' + Math.round(TFKB / 1024) + " كيلوبايت – جاهزة للرفع</div>" +
-          '<button type="button" class="rmimg" id="tfRm">شيل الصورة</button>';
-        const pk = body.querySelector("#tfPick");
+        TIMG[prefix] = d; TKB[prefix] = Math.round(d.length * 0.75);
+        const prev = body.querySelector("#" + prefix + "Prev");
+        if (prev) prev.innerHTML = '<img src="' + d + '" alt="صورة التحويل">' +
+          '<div class="sz">' + Math.round(TKB[prefix] / 1024) + " كيلوبايت – جاهزة للرفع</div>" +
+          '<button type="button" class="rmimg" id="' + prefix + 'Rm">شيل الصورة</button>';
+        const pk = body.querySelector("#" + prefix + "Pick");
         if (pk) pk.textContent = "غيّر الصورة";
-        const rm = body.querySelector("#tfRm");
+        const rm = body.querySelector("#" + prefix + "Rm");
         if (rm) rm.onclick = function () {
-          TFIMG = null; TFKB = 0; prev.innerHTML = ""; fi.value = "";
+          TIMG[prefix] = null; TKB[prefix] = 0;
+          if (prev) prev.innerHTML = "";
+          fi.value = "";
           if (pk) pk.textContent = "اختار صورة التحويل";
         };
         toast("الصورة جاهزة ✓");
       } catch (e) { toast(e.message || "مشكلة في الصورة"); }
     };
-    ["tfTx", "tfFrom"].forEach(function (id) {
+  }
+
+  function tfWire(S, body) {
+    body.querySelectorAll("[data-copy]").forEach(function (b) {
+      b.onclick = function (e) { e.stopPropagation(); copyNum(b.getAttribute("data-copy")); };
+    });
+    body.querySelectorAll("[data-tfw]").forEach(function (row) {
+      row.onclick = function () {
+        Cart.saveCk({ tfMethod: row.getAttribute("data-tfw") });
+        renderCart();
+      };
+    });
+    wirePick(body, "tf");
+    wirePick(body, "ip");
+    ["tfTx", "tfFrom", "ipTx", "ipFrom"].forEach(function (id) {
       const el = body.querySelector("#" + id); if (!el) return;
       el.addEventListener("input", function () { const p = {}; p[id] = el.value; Cart.saveCk(p); });
     });
+    const bw = body.querySelector("#payWallet");
+    if (bw) bw.onclick = function () { sendOrder("wallet"); };
+    const bi = body.querySelector("#payInsta");
+    if (bi) bi.onclick = function () { sendOrder("instapay"); };
   }
 
   function footHTML(S) {
@@ -399,12 +457,9 @@ window.UI = (function () {
       (t.disc ? '<div class="sum disc"><span>خصم الكود</span><span>− ' + money(t.disc) + " " + CUR + "</span></div>" : "") +
       '<div class="sum"><span>التوصيل</span><span>' + shipTxt + "</span></div>" +
       '<div class="sum total"><span>المطلوب دفعه</span><span>' + money(t.total) + " " + CUR + "</span></div>" +
-      (tfSelected(S)
-        ? '<button class="btn block" id="sendOrder" style="margin-top:10px">ارفع التحويل وابعت الطلب</button>' +
-          '<div style="font-size:11.5px;color:var(--muted);text-align:center;margin-top:6px">هنراجع التحويل ونأكد الطلب، وبعدها بنشحن.</div>'
-        : '<button class="btn wa block" id="sendOrder" style="margin-top:10px">' + I.wa + " ابعت الطلب على واتساب</button>" +
-          '<div style="font-size:11.5px;color:var(--muted);text-align:center;margin-top:6px">' +
-          (S.payments.paymob ? "الدفع الأونلاين متاح" : "الدفع عند الاستلام – هنأكد الطلب على واتساب") + "</div>");
+      '<button class="btn wa block" id="sendOrder" style="margin-top:10px">' + I.wa + " ابعت الطلب على واتساب</button>" +
+      '<div style="font-size:11.5px;color:var(--muted);text-align:center;margin-top:6px">' +
+      (S.payments.paymob ? "الدفع الأونلاين متاح" : "الدفع عند الاستلام – هنأكد الطلب على واتساب") + "</div>";
   }
 
   function renderCart() {
@@ -474,20 +529,21 @@ window.UI = (function () {
     if (t.disc) out += "\nكود الخصم (" + t.coupon.code + "): خصم " + money(t.disc) + " " + CUR;
     out += "\nالتوصيل" + (t.gov ? " (" + t.gov.name + ")" : "") + ": " + (t.ship === null ? "—" : t.ship === 0 ? "مجاني" : money(t.ship) + " " + CUR);
     out += "\nالمطلوب دفعه: " + money(t.total) + " " + CUR;
-    const pm = payMethods(S).find(m => m.id === Cart.pay);
-    out += "\nطريقة الدفع: " + (pm ? pm.label : "كاش عند الاستلام");
-    if (pm && pm.tf) {
-      out += " (تحويل – بانتظار التأكيد)";
-      if (ck.tfTx) out += "\nرقم عملية التحويل: " + ck.tfTx;
-      if (ck.tfFrom) out += "\nالمحوّل من: " + ck.tfFrom;
+    if (LASTPAY) {
+      out += "\nطريقة الدفع: تحويل – " + LASTPAY.label + " (" + LASTPAY.num + ") – بانتظار تأكيد التحويل";
+      if (LASTPAY.tx) out += "\nرقم عملية التحويل: " + LASTPAY.tx;
+      if (LASTPAY.from) out += "\nالمحوّل من: " + LASTPAY.from;
       out += "\nصورة التحويل اترفعت على الموقع.";
+    } else {
+      const pm = payMethods(S).find(m => m.id === Cart.pay);
+      out += "\nطريقة الدفع: " + (pm ? pm.label : "كاش عند الاستلام");
     }
     out += "\n\nالاسم: " + (ck.name || "") + "\nالموبايل: " + (ck.phone || "") +
       (ck.gov ? "\nالمحافظة: " + ck.gov : "") + (ck.addr ? "\nالعنوان: " + ck.addr : "");
     return out;
   }
 
-  async function sendOrder() {
+  async function sendOrder(kindIn) {
     const S = SETTINGS;
     const ck = Cart.checkout;
     if (!Cart.items.length) return;
@@ -496,10 +552,15 @@ window.UI = (function () {
     if (!ck.gov) { toast("اختار المحافظة عشان نحسب التوصيل"); return; }
     if (!ck.addr || ck.addr.trim().length < 6) { toast("اكتب العنوان بالتفصيل"); return; }
 
-    const tfm = tfSelected(S);
+    const kind = kindIn || "cash";
+    const isWallet = kind === "wallet", isInsta = kind === "instapay";
+    const tfm = isWallet ? tfSelected(S) : (isInsta ? ipWallet(S) : null);
+    if (isWallet && !tfm) { toast("اختار المحفظة اللي حوّلت عليها"); return; }
+    if (isInsta && !tfm) { toast("إنستاباي لسه مش متظبط من لوحة الأدمن"); return; }
+    const pfx = isInsta ? "ip" : "tf";
     if (tfm) {
-      if (!TFIMG) { toast("ارفع صورة التحويل الأول"); return; }
-      if (String(ck.tfTx || "").trim().length < 3) { toast("اكتب رقم العملية اللي في رسالة التحويل"); return; }
+      if (!TIMG[pfx]) { toast("ارفع صورة التحويل الأول"); return; }
+      if (String(ck[pfx + "Tx"] || "").trim().length < 3) { toast("اكتب رقم العملية اللي في رسالة التحويل"); return; }
     }
 
     const t = totals(S);
@@ -514,14 +575,12 @@ window.UI = (function () {
     let transfer = null;
     if (tfm) {
       try {
+        const txv = String(ck[pfx + "Tx"] || "").trim(), fromv = String(ck[pfx + "From"] || "").trim();
         const trId = await DB.Transfers.add({
-          order: num, method: tfm.tf,
-          tx: String(ck.tfTx || "").trim(), from: String(ck.tfFrom || "").trim(), data: TFIMG
+          order: num, method: tfm.key, tx: txv, from: fromv, data: TIMG[pfx]
         });
-        transfer = {
-          method: tfm.tf, label: tfm.label, num: tfm.num,
-          tx: String(ck.tfTx || "").trim(), from: String(ck.tfFrom || "").trim(), img: trId
-        };
+        transfer = { method: tfm.key, label: tfm.label, num: tfm.num, tx: txv, from: fromv, img: trId };
+        LASTPAY = { label: tfm.label, num: tfm.num, tx: txv, from: fromv };
       } catch (e) {
         killWa();
         toast("مش قادرين نرفع صورة التحويل – جرب تاني أو ابعتلنا على واتساب");
@@ -531,7 +590,7 @@ window.UI = (function () {
 
     const order = {
       num: num, name: ck.name.trim(), phone: ck.phone.trim(), gov: ck.gov, addr: ck.addr.trim(),
-      pay: Cart.pay, email: user ? user.email : "",
+      pay: transfer ? "transfer" : "cash", email: user ? user.email : "",
       items: Cart.items.map(i => ({ id: i.id, name: i.name, qty: i.qty, price: i.price, opt: i.optText || "" })),
       subtotal: t.sub, discount: t.disc, shipping: t.ship || 0, total: t.total,
       coupon: (t.couponOk && t.coupon) ? t.coupon.code : "", points: (user && pts) ? pts : 0,
@@ -547,8 +606,8 @@ window.UI = (function () {
     if (waWin) waWin.location.href = link; else window.open(link, "_blank");
     try { if (window.X) X.markOrdered(); } catch (e) {}
     if (t.couponOk && t.coupon) { DB.bumpCoupon(t.coupon.code).catch(() => {}); Cart.saveCk({ coupon: null }); }
-    TFIMG = null; TFKB = 0;
-    Cart.saveCk({ tfTx: "", tfFrom: "" });
+    TIMG.tf = TIMG.ip = null; TKB.tf = TKB.ip = 0;
+    Cart.saveCk({ tfTx: "", tfFrom: "", ipTx: "", ipFrom: "" });
     Cart.clear();
     if (transfer) toast("طلبك رقم " + num + " – مستني تأكيد التحويل، وبعدها بنشحن");
     else toast("طلبك رقم " + num + " – كمّل الإرسال على واتساب");
