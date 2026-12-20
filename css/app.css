@@ -502,3 +502,35 @@ body.cart-open .fabwa{display:none}
   background:var(--card);color:var(--ink);border-radius:11px;padding:11px 14px;font-size:13px;font-weight:800;cursor:pointer}
 .tfpick:hover{background:var(--sand1,#FBF9F4)}
 [data-theme="dark"] .tfpick{background:#14171C;border-color:#4A3F2A;color:#F2EDE3}
+
+/* ---------- محافظ التحويل في فورم واحد ---------- */
+.tf-h{font-size:13px;line-height:1.8;color:var(--ink2);margin-bottom:10px}
+.tf-h b{color:var(--ink)}
+.tfwallets{display:flex;flex-direction:column;gap:8px}
+.tfw{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);background:var(--card);
+  border-radius:12px;padding:9px 11px;cursor:pointer}
+.tfw:hover{border-color:var(--sand3)}
+.tfw.on{border-color:var(--ink);background:#F6F8F7}
+.tfw.on .tflogo{outline:2px solid var(--ink);outline-offset:1px}
+.tfb{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  color:#fff;font-weight:800;font-size:12.5px;letter-spacing:.4px;flex:0 0 auto}
+.tfn{flex:1;display:flex;flex-direction:column;line-height:1.35;min-width:0}
+.tfn b{font-size:13.5px}
+.tfn small{font-size:11.5px;color:var(--muted)}
+.tfm{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.tfm b{font-size:13px;letter-spacing:.3px}
+.tfc{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 10px;
+  font-size:11.5px;font-weight:800;font-family:inherit;cursor:pointer;color:var(--ink2)}
+.tfc:hover{background:var(--sand1,#FBF9F4)}
+.tf-note{font-size:11.5px;color:var(--muted);margin:9px 0 4px}
+[data-theme="dark"] .tfw.on{background:#1F262E;border-color:#8FA3B8}
+[data-theme="dark"] .tfw.on .tflogo{outline-color:#8FA3B8}
+[data-theme="dark"] .tfc{background:#14171C;border-color:#2E3742;color:#C9D2DC}
+@media(max-width:400px){.tfb{width:34px;height:34px;font-size:11.5px}.tfm b{font-size:12px}}
+
+/* لوجو كل محفظة + زرار الإرسال جوه الفورم */
+.tflogo{width:54px;height:34px;display:flex;align-items:center;justify-content:center;background:#fff;
+  border:1px solid var(--line);border-radius:8px;flex:0 0 auto;padding:3px 4px}
+.tflogo img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.tf-go{margin-top:12px}
+@media(max-width:400px){.tflogo{width:46px;height:30px}}
